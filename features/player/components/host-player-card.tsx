@@ -1,0 +1,212 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Disc3,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Speaker,
+  Sparkles,
+  Volume2,
+} from "lucide-react";
+import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+import { Card } from "@/shared/components/ui/card";
+import { formatDurationMs } from "@/shared/lib/format";
+
+interface HostPlayerCardProps {
+  playback: PlaybackState | null;
+  devices: PlaybackDevice[];
+  activeDeviceId?: string;
+  playerError: string | null;
+  hasAutoEnqueuedNext: boolean;
+  onTogglePlayPause: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  onSeek: (positionMs: number) => void;
+  onVolumeChange: (volumePercent: number) => void;
+  onSelectDevice: (deviceId: string) => void;
+}
+
+export const HostPlayerCard = ({
+  playback,
+  devices,
+  activeDeviceId,
+  playerError,
+  hasAutoEnqueuedNext,
+  onTogglePlayPause,
+  onPrevious,
+  onNext,
+  onSeek,
+  onVolumeChange,
+  onSelectDevice,
+}: HostPlayerCardProps) => {
+  const [draftVolume, setDraftVolume] = useState<number | null>(null);
+  const track = playback?.currentTrack ?? null;
+  const durationMs = playback?.durationMs ?? 0;
+  const progressMs = playback?.progressMs ?? 0;
+  const effectiveVolume = draftVolume ?? playback?.volumePercent ?? 75;
+
+  return (
+    <Card className="flex flex-col gap-gutter-md">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 className="font-headline text-lg font-semibold text-on-surface">
+          Reproductor Principal
+        </h2>
+        <Badge variant="accent" withDot>
+          <Sparkles className="w-3 h-3" aria-hidden="true" />
+          <span>{hasAutoEnqueuedNext ? "Siguiente lista (Crossfade)" : "Auto-cola 5s activa"}</span>
+        </Badge>
+      </div>
+
+      {/* Selector de dispositivo de Spotify Connect */}
+      <div className="flex items-center gap-2 rounded-md bg-surface-container-low border border-outline-variant px-3 py-2">
+        <Speaker className="w-4 h-4 text-room-accent shrink-0" aria-hidden="true" />
+        <label htmlFor="spotify-device-select" className="sr-only">
+          Dispositivo de reproducción Spotify Connect
+        </label>
+        {devices.length > 0 ? (
+          <select
+            id="spotify-device-select"
+            value={activeDeviceId ?? ""}
+            onChange={(e) => onSelectDevice(e.target.value)}
+            className="w-full bg-transparent text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
+          >
+            {devices.map((device) => (
+              <option
+                key={device.id}
+                value={device.id}
+                className="bg-surface text-on-surface"
+              >
+                {device.name} ({device.type}){device.isActive ? " • Activo" : ""}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-xs text-on-surface-variant">
+            Abre tu app de Spotify (PC, celular o parlante) para activar audio
+          </span>
+        )}
+      </div>
+
+      {/* Portada + Info de pista actual */}
+      <div className="flex items-center gap-gutter-md">
+        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+          {track?.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={track.coverUrl}
+              alt={`Portada de ${track.title}`}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <Disc3 className="w-9 h-9 text-on-surface-variant/60" aria-hidden="true" />
+          )}
+        </div>
+
+        <div className="flex flex-col min-w-0 gap-1">
+          <h3 className="font-headline text-xl font-bold text-on-surface truncate">
+            {track ? track.title : "Sin reproducción activa"}
+          </h3>
+          <p className="text-sm text-on-surface-variant truncate">
+            {track
+              ? track.artist
+              : "Dale Play en tu Spotify o elige un tema de la cola"}
+          </p>
+          <p className="text-[11px] text-on-surface-variant/80">
+            Activa Crossfade (5s) en ajustes de tu app Spotify para mezclas suaves.
+          </p>
+        </div>
+      </div>
+
+      {/* Barra de progreso */}
+      <div className="flex flex-col gap-1">
+        <input
+          type="range"
+          aria-label="Progreso de la canción"
+          min={0}
+          max={Math.max(1, durationMs)}
+          value={Math.min(progressMs, Math.max(1, durationMs))}
+          disabled={!track}
+          onChange={(e) => onSeek(Number(e.target.value))}
+          className="w-full room-slider cursor-pointer disabled:opacity-40"
+        />
+        <div className="flex items-center justify-between font-mono text-xs text-on-surface-variant tabular-nums">
+          <span>{formatDurationMs(progressMs)}</span>
+          <span>{formatDurationMs(durationMs)}</span>
+        </div>
+      </div>
+
+      {/* Controles principales + Volumen */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
+        <div className="flex items-center justify-center gap-gutter-sm">
+          <Button
+            variant="icon"
+            onClick={onPrevious}
+            aria-label="Canción anterior"
+          >
+            <SkipBack className="w-5 h-5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onTogglePlayPause}
+            aria-label={playback?.isPlaying ? "Pausar" : "Reproducir"}
+            className="min-w-14 h-12 rounded-full px-5"
+          >
+            {playback?.isPlaying ? (
+              <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="w-5 h-5 fill-current" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            variant="icon"
+            onClick={onNext}
+            aria-label="Siguiente canción ganadora"
+          >
+            <SkipForward className="w-5 h-5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2 flex-1 sm:max-w-[190px]">
+          <Volume2 className="w-4 h-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+          <input
+            type="range"
+            aria-label="Volumen maestro"
+            min={0}
+            max={100}
+            value={effectiveVolume}
+            onChange={(e) => setDraftVolume(Number(e.target.value))}
+            onMouseUp={(e) => {
+              const val = Number((e.target as HTMLInputElement).value);
+              setDraftVolume(null);
+              onVolumeChange(val);
+            }}
+            onTouchEnd={(e) => {
+              const val = Number((e.target as HTMLInputElement).value);
+              setDraftVolume(null);
+              onVolumeChange(val);
+            }}
+            className="w-full room-slider cursor-pointer"
+          />
+          <span className="font-mono text-xs text-on-surface-variant tabular-nums w-9 text-right">
+            {effectiveVolume}%
+          </span>
+        </div>
+      </div>
+
+      {playerError ? (
+        <p
+          role="alert"
+          className="text-xs rounded-md bg-error-container text-on-error-container px-3 py-2"
+        >
+          {playerError}
+        </p>
+      ) : null}
+    </Card>
+  );
+};

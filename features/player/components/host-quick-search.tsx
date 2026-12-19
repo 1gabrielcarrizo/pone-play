@@ -1,0 +1,225 @@
+"use client";
+
+import { useState } from "react";
+import { Loader2, Music2, Play, Plus, Search, X } from "lucide-react";
+import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
+import { Button } from "@/shared/components/ui/button";
+import { Card } from "@/shared/components/ui/card";
+import { cn } from "@/shared/lib/cn";
+import { formatDurationMs } from "@/shared/lib/format";
+import {
+  ROOM_MODE_CHIPS,
+  type NormalizedTrack,
+  type RoomMode,
+} from "@/shared/types/domain";
+
+interface HostQuickSearchProps {
+  roomMode: RoomMode;
+  onAddTrack: (track: NormalizedTrack) => Promise<void>;
+  onPlayTrackNow: (track: NormalizedTrack) => Promise<void>;
+}
+
+export const HostQuickSearch = ({
+  roomMode,
+  onAddTrack,
+  onPlayTrackNow,
+}: HostQuickSearchProps) => {
+  const [query, setQuery] = useState("");
+  const [activeChip, setActiveChip] = useState<string | null>(null);
+  const [busyTrackId, setBusyTrackId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const { data: tracks = [], isFetching, isDebouncing } = useTrackSearch(query);
+  const chips = ROOM_MODE_CHIPS[roomMode];
+  const showResults = query.trim().length >= 2;
+
+  const handleChipClick = (chip: string) => {
+    if (activeChip === chip) {
+      setActiveChip(null);
+      setQuery("");
+      return;
+    }
+    setActiveChip(chip);
+    setQuery(chip.split("/")[0]?.trim() ?? chip);
+  };
+
+  const runTrackAction = async (
+    track: NormalizedTrack,
+    fn: (t: NormalizedTrack) => Promise<void>,
+    successMsg: string
+  ) => {
+    setBusyTrackId(track.externalTrackId);
+    setFeedback(null);
+    try {
+      await fn(track);
+      setFeedback(successMsg);
+      window.setTimeout(() => setFeedback(null), 2200);
+    } finally {
+      setBusyTrackId(null);
+    }
+  };
+
+  return (
+    <Card className="flex flex-col gap-gutter-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-headline text-base font-semibold text-on-surface">
+          Búsqueda Rápida en Spotify
+        </h2>
+        <span className="text-[11px] font-semibold text-room-accent">
+          Sin límite para anfitrión
+        </span>
+      </div>
+
+      <div className="relative">
+        <Search
+          className="w-4 h-4 text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          aria-label="Buscar canción o artista en Spotify"
+          placeholder="Buscar canción o artista para agregar o sonar ya..."
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveChip(null);
+          }}
+          className="w-full min-h-11 rounded-md bg-surface-container-low border border-outline-variant pl-10 pr-10 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-room-accent"
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label="Limpiar búsqueda"
+            onClick={() => {
+              setQuery("");
+              setActiveChip(null);
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : null}
+      </div>
+
+      <div className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar">
+        {chips.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            onClick={() => handleChipClick(chip)}
+            className={cn(
+              "shrink-0 min-h-8 px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer",
+              activeChip === chip
+                ? "bg-room-accent text-room-on-accent"
+                : "bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface"
+            )}
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
+
+      {feedback ? (
+        <p role="status" className="text-xs font-semibold text-room-accent">
+          {feedback}
+        </p>
+      ) : null}
+
+      {showResults ? (
+        <div className="flex flex-col gap-1.5 pt-1">
+          <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
+            <span>
+              {isFetching || isDebouncing
+                ? "Buscando en Spotify..."
+                : `${tracks.length} resultados`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="hover:text-on-surface cursor-pointer"
+            >
+              Ocultar
+            </button>
+          </div>
+
+          <ul className="flex flex-col gap-1.5 max-h-72 overflow-y-auto pr-1">
+            {tracks.map((track) => {
+              const isBusy = busyTrackId === track.externalTrackId;
+              return (
+                <li
+                  key={track.externalTrackId}
+                  className="rounded-md bg-surface-container-low border border-outline-variant p-2 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
+                      {track.coverUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={track.coverUrl}
+                          alt={`Portada de ${track.title}`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Music2 className="w-4 h-4 text-on-surface-variant" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-on-surface truncate">
+                        {track.title}
+                      </p>
+                      <p className="text-xs text-on-surface-variant truncate">
+                        {track.artist} •{" "}
+                        <span className="font-mono tabular-nums">
+                          {formatDurationMs(track.durationMs)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={isBusy}
+                      aria-label={`Reproducir de inmediato ${track.title}`}
+                      onClick={() =>
+                        runTrackAction(
+                          track,
+                          onPlayTrackNow,
+                          `Reproduciendo "${track.title}" ahora.`
+                        )
+                      }
+                    >
+                      {isBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                      )}
+                      <span className="hidden sm:inline">Ya</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isBusy}
+                      aria-label={`Sumar ${track.title} a la cola`}
+                      onClick={() =>
+                        runTrackAction(
+                          track,
+                          onAddTrack,
+                          `"${track.title}" agregada a la cola.`
+                        )
+                      }
+                    >
+                      <Plus className="w-3.5 h-3.5 text-room-accent" />
+                      <span>Cola</span>
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </Card>
+  );
+};

@@ -9,10 +9,12 @@ import {
   Dumbbell,
   ExternalLink,
   PartyPopper,
+  Play,
   Plus,
   QrCode,
   Radio,
   Trash2,
+  Tv,
 } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { SpotifyLoginButton } from "@/features/auth/components/spotify-login-button";
@@ -138,12 +140,20 @@ export const HostRoomsWorkspace = ({
           <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
             {activeRoom ? (
               <>
+                <Link
+                  href={`/host/rooms/${activeRoom.id}`}
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 text-sm font-semibold rounded-md bg-room-accent text-room-on-accent hover:opacity-90 transition-opacity"
+                >
+                  <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                  <span>Abrir Consola en Vivo</span>
+                </Link>
+
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   onClick={() => setQrRoomId(activeRoom.id)}
                 >
-                  <QrCode className="w-4 h-4" aria-hidden="true" />
+                  <QrCode className="w-4 h-4 text-room-accent" aria-hidden="true" />
                   <span>Mostrar QR</span>
                 </Button>
 
@@ -162,6 +172,15 @@ export const HostRoomsWorkspace = ({
                     {copiedPin ? "PIN copiado" : `PIN: ${activeRoom.pinCode}`}
                   </span>
                 </Button>
+
+                <Link
+                  href={`/tv/${activeRoom.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2 text-sm font-semibold rounded-md bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors"
+                >
+                  <Tv className="w-4 h-4 text-room-accent" aria-hidden="true" />
+                  <span>Vista TV</span>
+                </Link>
               </>
             ) : null}
 

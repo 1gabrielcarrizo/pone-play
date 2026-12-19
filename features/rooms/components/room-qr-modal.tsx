@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Copy, ExternalLink, QrCode, X } from "lucide-react";
+import { Check, Copy, ExternalLink, QrCode, Tv, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Room } from "@/features/rooms/types";
 import { Button } from "@/shared/components/ui/button";
@@ -127,9 +127,14 @@ export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
             <ExternalLink className="w-4 h-4" aria-hidden="true" />
             <span>Vista Invitado</span>
           </Link>
-          <Button variant="secondary" onClick={onClose}>
-            Cerrar
-          </Button>
+          <Link
+            href={`/tv/${room.slug}`}
+            target="_blank"
+            className="min-h-11 rounded-md bg-surface-container-low border border-outline-variant text-on-surface font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-surface-container transition-colors"
+          >
+            <Tv className="w-4 h-4 text-room-accent" aria-hidden="true" />
+            <span>Vista TV</span>
+          </Link>
         </div>
       </div>
     </div>
