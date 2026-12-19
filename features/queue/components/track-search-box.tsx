@@ -126,7 +126,8 @@ export const TrackSearchBox = ({
             />
             <input
               id="spotify-search-input"
-              type="search"
+              type="text"
+              inputMode="search"
               aria-label="Buscar en Spotify para añadir a la cola"
               placeholder="Buscar canción o artista..."
               value={query}

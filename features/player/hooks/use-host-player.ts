@@ -12,6 +12,7 @@ import { usePlayerStore } from "@/features/player/stores/player-store";
 import type { PlaybackDevice } from "@/features/player/types";
 import {
   hostAddTrackToQueue,
+  hostMarkCurrentPlayed,
   hostMarkItemPlaying,
 } from "@/features/queue/services/host-queue-client";
 import type { QueueItem } from "@/features/queue/types";
@@ -335,18 +336,30 @@ export const useHostPlayer = ({
         rawPlayback.progressMs <= 1500 &&
         Date.now() > manualPauseUntilRef.current;
 
-      if (
-        wasRecentlyPlaying &&
-        justStoppedAtStart &&
-        nextQueuedTrack &&
-        !autoAdvancingRef.current
-      ) {
-        autoAdvancingRef.current = true;
-        void playQueueItemNow(nextQueuedTrack).finally(() => {
+      if (wasRecentlyPlaying && justStoppedAtStart && !autoAdvancingRef.current) {
+        if (nextQueuedTrack) {
+          autoAdvancingRef.current = true;
+          const nextToPlay = nextQueuedTrack;
           window.setTimeout(() => {
-            autoAdvancingRef.current = false;
-          }, 2500);
-        });
+            void playQueueItemNow(nextToPlay).finally(() => {
+              window.setTimeout(() => {
+                autoAdvancingRef.current = false;
+              }, 2500);
+            });
+          }, 0);
+        } else {
+          // Terminó la última canción y la cola está vacía: limpiar "Sonando ahora"
+          void hostMarkCurrentPlayed(roomId).then(() => {
+            void queryClient.invalidateQueries({
+              queryKey: ["room-queue", roomId],
+            });
+            void broadcastChannelRef.current?.send({
+              type: "broadcast",
+              event: "playback_cleared",
+              payload: {},
+            });
+          });
+        }
       }
 
       lastPlayingSnapshotRef.current = {
@@ -356,7 +369,7 @@ export const useHostPlayer = ({
         durationMs: rawPlayback.durationMs,
       };
     }
-  }, [rawPlayback, nextQueuedTrack, playQueueItemNow]);
+  }, [rawPlayback, nextQueuedTrack, playQueueItemNow, roomId, queryClient]);
 
   const playNextWinningTrack = async () => {
     if (nextQueuedTrack) {
@@ -371,6 +384,15 @@ export const useHostPlayer = ({
   const togglePlayPause = async () => {
     if (rawPlayback?.isPlaying) {
       manualPauseUntilRef.current = Date.now() + 8_000;
+      if (latestPlaybackRef.current) {
+        const pausedSnap = { ...latestPlaybackRef.current, isPlaying: false };
+        latestPlaybackRef.current = pausedSnap;
+        void broadcastChannelRef.current?.send({
+          type: "broadcast",
+          event: "playback_sync",
+          payload: { ...pausedSnap, sentAt: Date.now() },
+        });
+      }
       await runCommand(() =>
         sendSpotifyPlayerCommand({ action: "pause", deviceId: activeDeviceId })
       );
@@ -428,6 +450,15 @@ export const useHostPlayer = ({
     });
   };
 
+  const notifyPlaybackCleared = useCallback(() => {
+    latestPlaybackRef.current = null;
+    void broadcastChannelRef.current?.send({
+      type: "broadcast",
+      event: "playback_cleared",
+      payload: {},
+    });
+  }, []);
+
   return {
     playback,
     devices,
@@ -442,6 +473,7 @@ export const useHostPlayer = ({
       (playerQuery.error instanceof Error ? playerQuery.error.message : null),
     autoEnqueuedTrackId,
     togglePlayPause,
+    notifyPlaybackCleared,
     playPrevious: () =>
       runCommand(() =>
         sendSpotifyPlayerCommand({

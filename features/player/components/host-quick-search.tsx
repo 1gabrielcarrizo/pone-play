@@ -89,7 +89,8 @@ export const HostQuickSearch = ({
           aria-hidden="true"
         />
         <input
-          type="search"
+          type="text"
+          inputMode="search"
           aria-label="Buscar canción o artista en Spotify"
           placeholder="Buscar canción o artista para agregar o sonar ya..."
           value={query}

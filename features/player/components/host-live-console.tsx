@@ -279,12 +279,21 @@ export const HostLiveConsole = ({
                 void hostShuffleQueue(room.id).then(refreshQueue);
               }}
               onClearQueue={() => {
+                const isCurrentlyPlaying = Boolean(player.playback?.isPlaying);
+                const includePlaying = !isCurrentlyPlaying;
                 const key = roomQueueQueryKey(room.id, host.id);
                 queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
                   if (!prev) return prev;
-                  return { ...prev, queued: [] };
+                  return {
+                    ...prev,
+                    queued: [],
+                    nowPlaying: includePlaying ? null : prev.nowPlaying,
+                  };
                 });
-                void hostClearQueue(room.id).finally(refreshQueue);
+                if (includePlaying) {
+                  player.notifyPlaybackCleared();
+                }
+                void hostClearQueue(room.id, includePlaying).finally(refreshQueue);
               }}
               onPlayNow={(item) => {
                 void player.playQueueItemNow(item);

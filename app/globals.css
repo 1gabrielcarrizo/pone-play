@@ -101,6 +101,11 @@ input[type="range"].room-slider {
   accent-color: var(--room-accent);
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 @keyframes eq-bar {
   0%,
   100% {

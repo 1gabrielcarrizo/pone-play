@@ -11,6 +11,7 @@ import {
   RefreshCw,
   WifiOff,
 } from "lucide-react";
+import { useRoomPlaybackSync } from "@/features/player/hooks/use-room-playback-sync";
 import { CommunityQueueList } from "@/features/queue/components/community-queue-list";
 import { NowPlayingCard } from "@/features/queue/components/now-playing-card";
 import { TrackSearchBox } from "@/features/queue/components/track-search-box";
@@ -108,6 +109,7 @@ export const GuestRoomLiveShell = ({
     [queue?.pendingApproval]
   );
   const nowPlaying = queue?.nowPlaying ?? null;
+  const playbackSync = useRoomPlaybackSync(room.id, nowPlaying);
 
   const pendingOwnItems = useMemo(
     () =>
@@ -261,8 +263,8 @@ export const GuestRoomLiveShell = ({
           </div>
         ) : null}
 
-        {/* 2. Canción Sonando Ahora */}
-        <NowPlayingCard track={nowPlaying} />
+        {/* 2. Canción Sonando Ahora con barra y tiempo restante */}
+        <NowPlayingCard track={nowPlaying} playbackSync={playbackSync} />
 
         {/* 3. Buscador de Spotify + Chips rápidos */}
         {geofence.isBlockedByDistance ? (
