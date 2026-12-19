@@ -9,7 +9,7 @@ export const useTrackSearch = (rawQuery: string) => {
 
   const query = useQuery({
     queryKey: ["spotify-track-search", debouncedQuery],
-    queryFn: ({ signal }) => searchTracksViaApi(debouncedQuery, signal),
+    queryFn: () => searchTracksViaApi(debouncedQuery),
     enabled: debouncedQuery.length >= 2,
     staleTime: 60_000,
     retry: 0,
