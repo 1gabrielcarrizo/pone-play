@@ -1,0 +1,252 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  cancelOwnRequestClient,
+  fetchRoomQueueClient,
+  submitTrackRequestClient,
+  toggleTrackVoteClient,
+  type RoomQueueSnapshot,
+} from "@/features/queue/services/queue-client";
+import { sortQueuedItems } from "@/features/queue/utils/queue-mapper";
+import { useOnlineStatus } from "@/shared/hooks/use-online-status";
+import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
+import type { NormalizedTrack } from "@/shared/types/domain";
+
+export const roomQueueQueryKey = (roomId: string, guestId?: string | null) =>
+  ["room-queue", roomId, guestId ?? "anon"] as const;
+
+export const useRoomQueue = (roomId: string, guestId?: string | null) => {
+  const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
+  const [realtimeStatus, setRealtimeStatus] = useState<
+    "connecting" | "connected" | "reconnecting"
+  >("connecting");
+
+  const query = useQuery({
+    queryKey: roomQueueQueryKey(roomId, guestId),
+    queryFn: () => fetchRoomQueueClient(roomId, guestId),
+    enabled: Boolean(roomId),
+  });
+
+  useEffect(() => {
+    if (!roomId) {
+      return;
+    }
+
+    const supabase = createSupabaseBrowserClient();
+    const invalidateQueue = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["room-queue", roomId],
+      });
+    };
+
+    const channel = supabase
+      .channel(`room-queue-${roomId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "queue_items",
+          filter: `room_id=eq.${roomId}`,
+        },
+        invalidateQueue
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "queue_votes",
+          filter: `room_id=eq.${roomId}`,
+        },
+        invalidateQueue
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRealtimeStatus("connected");
+          return;
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRealtimeStatus("reconnecting");
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [roomId, queryClient]);
+
+  useEffect(() => {
+    if (isOnline && roomId) {
+      void queryClient.invalidateQueries({
+        queryKey: ["room-queue", roomId],
+      });
+    }
+  }, [isOnline, roomId, queryClient]);
+
+  return {
+    ...query,
+    realtimeStatus,
+    isReconnecting: !isOnline || realtimeStatus === "reconnecting",
+  };
+};
+
+export const useToggleVoteMutation = (
+  roomId: string,
+  guestId: string | null
+) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (queueItemId: string) => {
+      if (!guestId) {
+        throw new Error("Identidad de invitado no disponible.");
+      }
+      return toggleTrackVoteClient({ queueItemId, guestId });
+    },
+    onMutate: async (queueItemId) => {
+      const key = roomQueueQueryKey(roomId, guestId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<RoomQueueSnapshot>(key);
+
+      if (previous) {
+        const updatedQueued = sortQueuedItems(
+          previous.queued.map((item) => {
+            if (item.id !== queueItemId) {
+              return item;
+            }
+            const nextVoted = !item.hasVoted;
+            const nextCount = Math.max(
+              0,
+              item.voteCount + (nextVoted ? 1 : -1)
+            );
+            return {
+              ...item,
+              hasVoted: nextVoted,
+              voteCount: nextCount,
+            };
+          })
+        );
+
+        queryClient.setQueryData<RoomQueueSnapshot>(key, {
+          ...previous,
+          queued: updatedQueued,
+        });
+      }
+
+      return { previous };
+    },
+    onError: (_error, _queueItemId, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(
+          roomQueueQueryKey(roomId, guestId),
+          context.previous
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["room-queue", roomId],
+      });
+    },
+  });
+};
+
+export const useSubmitRequestMutation = (
+  roomId: string,
+  guestId: string | null
+) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      track,
+      guestName,
+    }: {
+      track: NormalizedTrack;
+      guestName: string;
+    }) => {
+      if (!guestId) {
+        throw new Error("Identidad de invitado no disponible.");
+      }
+      return submitTrackRequestClient({
+        roomId,
+        guestId,
+        guestName,
+        track,
+      });
+    },
+    onSuccess: (createdItem) => {
+      const key = roomQueueQueryKey(roomId, guestId);
+      queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+        if (!prev) {
+          return prev;
+        }
+        if (createdItem.status === "pending_approval") {
+          return {
+            ...prev,
+            pendingApproval: [...prev.pendingApproval, createdItem],
+          };
+        }
+        return {
+          ...prev,
+          queued: sortQueuedItems([...prev.queued, createdItem]),
+        };
+      });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["room-queue", roomId],
+      });
+    },
+  });
+};
+
+export const useCancelRequestMutation = (
+  roomId: string,
+  guestId: string | null
+) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (queueItemId: string) => {
+      if (!guestId) {
+        throw new Error("Identidad de invitado no disponible.");
+      }
+      return cancelOwnRequestClient({ queueItemId, guestId });
+    },
+    onMutate: async (queueItemId) => {
+      const key = roomQueueQueryKey(roomId, guestId);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<RoomQueueSnapshot>(key);
+
+      if (previous) {
+        queryClient.setQueryData<RoomQueueSnapshot>(key, {
+          ...previous,
+          queued: previous.queued.filter((item) => item.id !== queueItemId),
+          pendingApproval: previous.pendingApproval.filter(
+            (item) => item.id !== queueItemId
+          ),
+        });
+      }
+
+      return { previous };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(
+          roomQueueQueryKey(roomId, guestId),
+          context.previous
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["room-queue", roomId],
+      });
+    },
+  });
+};

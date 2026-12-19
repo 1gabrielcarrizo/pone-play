@@ -6,6 +6,7 @@ export interface QueueItem {
   sessionId: string | null;
   provider: MusicProviderId;
   externalTrackId: string;
+  trackUri: string | null;
   title: string;
   artist: string;
   coverUrl: string | null;
@@ -17,5 +18,5 @@ export interface QueueItem {
   voteCount: number;
   createdAt: string;
   playedAt: string | null;
-  hasVoted?: boolean;
+  hasVoted: boolean;
 }

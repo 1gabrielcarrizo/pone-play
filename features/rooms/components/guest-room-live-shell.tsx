@@ -1,8 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AudioLines, Dumbbell, Headphones, PartyPopper, WifiOff } from "lucide-react";
+import {
+  AudioLines,
+  Dumbbell,
+  Headphones,
+  PartyPopper,
+  WifiOff,
+} from "lucide-react";
+import { CommunityQueueList } from "@/features/queue/components/community-queue-list";
+import { NowPlayingCard } from "@/features/queue/components/now-playing-card";
+import { TrackSearchBox } from "@/features/queue/components/track-search-box";
+import {
+  useCancelRequestMutation,
+  useRoomQueue,
+  useSubmitRequestMutation,
+  useToggleVoteMutation,
+} from "@/features/queue/hooks/use-room-queue";
+import { useGuestStore } from "@/features/queue/stores/guest-store";
 import type { Room } from "@/features/rooms/types";
 import {
   mapDbRoomToRoom,
@@ -13,7 +29,6 @@ import { Card } from "@/shared/components/ui/card";
 import { useOnlineStatus } from "@/shared/hooks/use-online-status";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
-import { ROOM_MODE_CHIPS } from "@/shared/types/domain";
 
 interface GuestRoomLiveShellProps {
   initialRoom: Room;
@@ -23,8 +38,18 @@ export const GuestRoomLiveShell = ({
   initialRoom,
 }: GuestRoomLiveShellProps) => {
   const [room, setRoom] = useState<Room>(initialRoom);
-  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [roomReconnecting, setRoomReconnecting] = useState(false);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
+
+  const guestId = useGuestStore((state) => state.guestId);
+  const guestName = useGuestStore((state) => state.guestName);
+  const ensureGuestId = useGuestStore((state) => state.ensureGuestId);
+  const setGuestName = useGuestStore((state) => state.setGuestName);
+
+  useEffect(() => {
+    ensureGuestId();
+  }, [ensureGuestId]);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -49,11 +74,11 @@ export const GuestRoomLiveShell = ({
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          setIsReconnecting(false);
+          setRoomReconnecting(false);
           return;
         }
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setIsReconnecting(true);
+          setRoomReconnecting(true);
         }
       });
 
@@ -61,6 +86,52 @@ export const GuestRoomLiveShell = ({
       void supabase.removeChannel(channel);
     };
   }, [initialRoom.id]);
+
+  const {
+    data: queue,
+    isLoading: isQueueLoading,
+    isReconnecting: queueReconnecting,
+  } = useRoomQueue(room.id, guestId);
+
+  const toggleVote = useToggleVoteMutation(room.id, guestId);
+  const submitRequest = useSubmitRequestMutation(room.id, guestId);
+  const cancelRequest = useCancelRequestMutation(room.id, guestId);
+
+  const queuedItems = useMemo(() => queue?.queued ?? [], [queue?.queued]);
+  const pendingApprovalItems = useMemo(
+    () => queue?.pendingApproval ?? [],
+    [queue?.pendingApproval]
+  );
+  const nowPlaying = queue?.nowPlaying ?? null;
+
+  const pendingOwnItems = useMemo(
+    () =>
+      pendingApprovalItems.filter(
+        (item) => Boolean(guestId) && item.requestedByGuestId === guestId
+      ),
+    [pendingApprovalItems, guestId]
+  );
+
+  const activeOwnRequestCount = useMemo(() => {
+    if (!guestId) {
+      return 0;
+    }
+    const inQueued = queuedItems.filter(
+      (item) => item.requestedByGuestId === guestId
+    ).length;
+    return inQueued + pendingOwnItems.length;
+  }, [guestId, queuedItems, pendingOwnItems.length]);
+
+  const existingTrackIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (nowPlaying) ids.add(nowPlaying.externalTrackId);
+    queuedItems.forEach((item) => ids.add(item.externalTrackId));
+    pendingApprovalItems.forEach((item) => ids.add(item.externalTrackId));
+    return ids;
+  }, [nowPlaying, queuedItems, pendingApprovalItems]);
+
+  const isLimitReached = activeOwnRequestCount >= room.maxRequestsPerGuest;
+  const showReconnectBanner = !isOnline || roomReconnecting || queueReconnecting;
 
   if (!room.isLive) {
     return (
@@ -73,8 +144,7 @@ export const GuestRoomLiveShell = ({
             Sala pausada por el anfitrión
           </h1>
           <p className="text-sm text-on-surface-variant">
-            Esta pantalla se reactivará automáticamente apenas el anfitrión
-            reanude la sala.
+            Esta pantalla se reactivará apenas el anfitrión reanude la sala.
           </p>
           <Link
             href="/"
@@ -87,16 +157,15 @@ export const GuestRoomLiveShell = ({
     );
   }
 
-  const chips = ROOM_MODE_CHIPS[room.mode];
-
   return (
     <div
       style={buildRoomThemeStyle(room.accentColor, room.accentSecondary)}
       className="min-h-screen room-ambient-canvas text-on-surface"
     >
-      <div className="w-full max-w-md mx-auto px-gutter-md py-gutter-lg flex flex-col gap-gutter-md">
-        <header className="sticky top-0 z-20 rounded-lg bg-surface/90 backdrop-blur border border-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm min-w-0">
+      <div className="w-full max-w-md mx-auto px-gutter-md pb-gutter-xl pt-gutter-sm flex flex-col gap-gutter-md">
+        {/* 1. Barra Superior Fija con Identidad + Cupo de Pedidos */}
+        <header className="sticky top-2 z-30 rounded-lg bg-surface/92 backdrop-blur border border-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-md overflow-hidden border border-outline-variant bg-surface-container-low flex items-center justify-center shrink-0">
               {room.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -124,12 +193,16 @@ export const GuestRoomLiveShell = ({
             </div>
           </div>
 
-          <Badge variant="accent" withDot>
-            En Vivo
+          <Badge
+            id="request-limit-label"
+            variant={isLimitReached ? "error" : "mono"}
+            className="shrink-0"
+          >
+            {activeOwnRequestCount}/{room.maxRequestsPerGuest} pedidos
           </Badge>
         </header>
 
-        {!isOnline || isReconnecting ? (
+        {showReconnectBanner ? (
           <div
             role="status"
             className="flex items-center justify-center gap-2 rounded-md bg-surface-container border border-outline-variant px-3 py-2 text-xs text-on-surface-variant"
@@ -139,43 +212,56 @@ export const GuestRoomLiveShell = ({
           </div>
         ) : null}
 
-        <Card className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-room-accent">
-              Sincronizado en vivo
-            </span>
-            <Badge variant="mono">PIN: {room.pinCode}</Badge>
-          </div>
-          <h2 className="font-headline text-lg font-semibold text-on-surface">
-            ¡Bienvenido a {room.name}!
-          </h2>
-          <p className="text-sm text-on-surface-variant">
-            Entraste sin iniciar sesión. Cupo configurado por el anfitrión:{" "}
-            <strong className="text-on-surface font-mono tabular-nums">
-              {room.maxRequestsPerGuest}
-            </strong>{" "}
-            temas por invitado.
-          </p>
+        {/* 2. Canción Sonando Ahora */}
+        <NowPlayingCard track={nowPlaying} />
 
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {chips.map((chip) => (
-              <span
-                key={chip}
-                className="px-3 py-1 rounded-full text-xs font-semibold bg-room-accent-soft text-room-accent"
-              >
-                {chip}
-              </span>
-            ))}
-          </div>
-        </Card>
+        {/* 3. Buscador de Spotify + Chips rápidos */}
+        <TrackSearchBox
+          roomMode={room.mode}
+          isAcceptingRequests={room.isAcceptingRequests}
+          isLimitReached={isLimitReached}
+          existingTrackIds={existingTrackIds}
+          guestName={guestName}
+          onGuestNameChange={setGuestName}
+          isSubmitting={submitRequest.isPending}
+          onRequestTrack={async (track) => {
+            await submitRequest.mutateAsync({ track, guestName });
+          }}
+        />
 
-        <Card tone="low" className="text-center flex flex-col gap-2">
-          <p className="text-xs text-on-surface-variant">
-            En la <strong className="text-on-surface">Fase 3</strong> conectaremos
-            aquí el buscador de Spotify en vivo y la fila de votación colaborativa
-            en tiempo real.
+        {voteError ? (
+          <p
+            role="alert"
+            className="text-xs rounded-md bg-error-container text-on-error-container px-3 py-2"
+          >
+            {voteError}
           </p>
-        </Card>
+        ) : null}
+
+        {/* 4. Fila de Votación Comunitaria */}
+        <CommunityQueueList
+          items={queuedItems}
+          pendingOwnItems={pendingOwnItems}
+          guestId={guestId}
+          isLoading={isQueueLoading}
+          isCancelling={cancelRequest.isPending}
+          onToggleVote={(queueItemId) => {
+            setVoteError(null);
+            toggleVote.mutate(queueItemId, {
+              onError: (err) => {
+                setVoteError(
+                  err instanceof Error
+                    ? err.message
+                    : "No pudimos registrar tu voto."
+                );
+              },
+            });
+          }}
+          onCancelOwnRequest={(queueItemId) => {
+            setVoteError(null);
+            cancelRequest.mutate(queueItemId);
+          }}
+        />
       </div>
     </div>
   );
