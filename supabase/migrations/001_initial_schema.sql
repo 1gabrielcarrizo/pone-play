@@ -315,7 +315,7 @@ returns table (
   accent_color text
 )
 language sql
-security definer
+security invoker
 set search_path = ''
 as $$
   select r.id, r.slug, r.name, r.mode, r.accent_color

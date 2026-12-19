@@ -7,7 +7,17 @@ const SPOTIFY_ACCESS_TOKEN_TTL_MS = 55 * 60 * 1000;
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
+  const providerError =
+    searchParams.get("error_description") ?? searchParams.get("error");
   const nextPath = sanitizeNextPath(searchParams.get("next"));
+
+  if (providerError) {
+    const errorUrl = new URL("/", origin);
+    errorUrl.searchParams.set("auth", "provider_error");
+    errorUrl.searchParams.set("reason", providerError.slice(0, 180));
+    errorUrl.hash = "acceso-duenos";
+    return NextResponse.redirect(errorUrl);
+  }
 
   if (!code) {
     return NextResponse.redirect(`${origin}/?auth=missing_code#acceso-duenos`);
