@@ -6,7 +6,9 @@ import {
   AudioLines,
   Dumbbell,
   Headphones,
+  MapPin,
   PartyPopper,
+  RefreshCw,
   WifiOff,
 } from "lucide-react";
 import { CommunityQueueList } from "@/features/queue/components/community-queue-list";
@@ -19,14 +21,17 @@ import {
   useToggleVoteMutation,
 } from "@/features/queue/hooks/use-room-queue";
 import { useGuestStore } from "@/features/queue/stores/guest-store";
+import { useGuestGeofence } from "@/features/rooms/hooks/use-guest-geofence";
 import type { Room } from "@/features/rooms/types";
 import {
   mapDbRoomToRoom,
   type DbRoomRow,
 } from "@/features/rooms/utils/room-mapper";
 import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { useOnlineStatus } from "@/shared/hooks/use-online-status";
+import { formatDistanceMeters } from "@/shared/lib/geo";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
 
@@ -84,6 +89,8 @@ export const GuestRoomLiveShell = ({
       void supabase.removeChannel(channel);
     };
   }, [initialRoom.id]);
+
+  const geofence = useGuestGeofence(room);
 
   const {
     data: queue,
@@ -210,20 +217,66 @@ export const GuestRoomLiveShell = ({
           </div>
         ) : null}
 
+        {/* Banner de rango GPS cuando el anfitrión activó límite por distancia */}
+        {geofence.status !== "disabled" ? (
+          <div
+            role="status"
+            className={`rounded-md border px-3 py-2 text-xs flex items-center justify-between gap-2 ${
+              geofence.status === "allowed"
+                ? "bg-room-accent-soft border-room-accent/40 text-room-accent"
+                : "bg-error-container border-error/40 text-on-error-container"
+            }`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {geofence.status === "checking" && "Verificando distancia al lugar..."}
+                {geofence.status === "allowed" &&
+                  `En rango (${formatDistanceMeters(geofence.distanceMeters ?? 0)} / ${formatDistanceMeters(room.geofenceRadiusMeters)})`}
+                {geofence.status === "out_of_range" &&
+                  `Estás a ${formatDistanceMeters(geofence.distanceMeters ?? 0)} (máx. ${formatDistanceMeters(room.geofenceRadiusMeters)})`}
+                {geofence.status === "denied" &&
+                  "Activa el GPS para pedir o votar en esta sala"}
+              </span>
+            </span>
+            {geofence.status !== "allowed" ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={geofence.recheckLocation}
+                className="min-h-7 px-2 py-1 text-[11px] shrink-0"
+              >
+                <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                <span>Reintentar</span>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* 2. Canción Sonando Ahora */}
         <NowPlayingCard track={nowPlaying} />
 
         {/* 3. Buscador de Spotify + Chips rápidos */}
-        <TrackSearchBox
-          roomMode={room.mode}
-          isAcceptingRequests={room.isAcceptingRequests}
-          isLimitReached={isLimitReached}
-          existingTrackIds={existingTrackIds}
-          isSubmitting={submitRequest.isPending}
-          onRequestTrack={async (track) => {
-            await submitRequest.mutateAsync({ track, guestName: "" });
-          }}
-        />
+        {geofence.isBlockedByDistance ? (
+          <Card tone="low" className="p-gutter-md text-xs text-on-surface-variant text-center">
+            Acércate dentro del rango de{" "}
+            <strong className="text-on-surface font-mono tabular-nums">
+              {formatDistanceMeters(room.geofenceRadiusMeters)}
+            </strong>{" "}
+            de la sala para poder pedir y votar canciones.
+          </Card>
+        ) : (
+          <TrackSearchBox
+            roomMode={room.mode}
+            isAcceptingRequests={room.isAcceptingRequests}
+            isLimitReached={isLimitReached}
+            existingTrackIds={existingTrackIds}
+            isSubmitting={submitRequest.isPending}
+            onRequestTrack={async (track) => {
+              await submitRequest.mutateAsync({ track, guestName: "" });
+            }}
+          />
+        )}
 
         {voteError ? (
           <p
@@ -234,12 +287,13 @@ export const GuestRoomLiveShell = ({
           </p>
         ) : null}
 
-        {/* 4. Fila de Votación Comunitaria */}
+        {/* 4. Fila de Votación Comunitaria (scrolleable y anónima) */}
         <CommunityQueueList
           items={queuedItems}
           pendingOwnItems={pendingOwnItems}
           guestId={guestId}
           isLoading={isQueueLoading}
+          votingDisabled={geofence.isBlockedByDistance}
           isCancelling={cancelRequest.isPending}
           onToggleVote={(queueItemId) => {
             setVoteError(null);

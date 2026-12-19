@@ -19,6 +19,10 @@ export interface DbRoomRow {
   request_cooldown_seconds: number;
   require_approval: boolean;
   is_accepting_requests: boolean;
+  geofence_enabled: boolean | null;
+  geofence_radius_meters: number | null;
+  geofence_lat: number | null;
+  geofence_lng: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -58,6 +62,10 @@ export const mapDbRoomToRoom = (row: DbRoomRow): Room => ({
   requestCooldownSeconds: row.request_cooldown_seconds ?? 180,
   requireApproval: Boolean(row.require_approval),
   isAcceptingRequests: Boolean(row.is_accepting_requests),
+  geofenceEnabled: Boolean(row.geofence_enabled),
+  geofenceRadiusMeters: row.geofence_radius_meters ?? 150,
+  geofenceLat: row.geofence_lat ?? null,
+  geofenceLng: row.geofence_lng ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });

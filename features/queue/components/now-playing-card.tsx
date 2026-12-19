@@ -1,4 +1,4 @@
-import { Disc3, Music2, User } from "lucide-react";
+import { Disc3, Music2 } from "lucide-react";
 import type { QueueItem } from "@/features/queue/types";
 import { Card } from "@/shared/components/ui/card";
 
@@ -70,12 +70,6 @@ export const NowPlayingCard = ({ track }: NowPlayingCardProps) => {
             <p className="text-xs text-on-surface-variant truncate">
               {track.artist}
             </p>
-            {track.requestedByName ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-room-accent mt-0.5 truncate">
-                <User className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">Pedida por {track.requestedByName}</span>
-              </span>
-            ) : null}
           </div>
         </div>
 

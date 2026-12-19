@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Check, Dumbbell, Loader2, PartyPopper, Settings2 } from "lucide-react";
+import {
+  Check,
+  Dumbbell,
+  Loader2,
+  MapPin,
+  PartyPopper,
+  Settings2,
+} from "lucide-react";
 import type { UpdateRoomValues } from "@/features/rooms/schemas/room-schema";
 import type { Room } from "@/features/rooms/types";
 import { Button } from "@/shared/components/ui/button";
@@ -33,13 +40,55 @@ export const RoomRulesForm = ({
   const [cooldownSeconds, setCooldownSeconds] = useState(
     room.requestCooldownSeconds
   );
+  const [geofenceEnabled, setGeofenceEnabled] = useState(room.geofenceEnabled);
+  const [geofenceRadiusMeters, setGeofenceRadiusMeters] = useState(
+    room.geofenceRadiusMeters
+  );
+  const [geofenceLat, setGeofenceLat] = useState<number | null>(
+    room.geofenceLat
+  );
+  const [geofenceLng, setGeofenceLng] = useState<number | null>(
+    room.geofenceLng
+  );
+  const [isLocating, setIsLocating] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleCaptureLocation = () => {
+    setErrorMessage(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setErrorMessage("Tu navegador no soporta geolocalización GPS.");
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setGeofenceLat(Number(position.coords.latitude.toFixed(6)));
+        setGeofenceLng(Number(position.coords.longitude.toFixed(6)));
+        setIsLocating(false);
+      },
+      () => {
+        setErrorMessage(
+          "No pudimos obtener tu ubicación. Permite el acceso al GPS en tu navegador."
+        );
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10_000 }
+    );
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
     setSavedFeedback(false);
+
+    if (geofenceEnabled && (geofenceLat === null || geofenceLng === null)) {
+      setErrorMessage(
+        'Para activar el límite por distancia primero toca "Fijar mi ubicación actual".'
+      );
+      return;
+    }
 
     try {
       await onSave({
@@ -50,6 +99,10 @@ export const RoomRulesForm = ({
         requireApproval,
         maxRequestsPerGuest,
         requestCooldownSeconds: cooldownSeconds,
+        geofenceEnabled,
+        geofenceRadiusMeters,
+        geofenceLat,
+        geofenceLng,
       });
       setSavedFeedback(true);
       window.setTimeout(() => setSavedFeedback(false), 2200);
@@ -66,10 +119,10 @@ export const RoomRulesForm = ({
         <Settings2 className="w-5 h-5 text-room-accent shrink-0" aria-hidden="true" />
         <div>
           <h2 className="font-headline text-lg font-semibold text-on-surface">
-            Ajustes de Sala y Anti-Spam
+            Ajustes de Sala, Anti-Spam y Distancia
           </h2>
           <p className="text-xs text-on-surface-variant">
-            Controla el modo del evento, cupos por invitado y reglas de moderación.
+            Controla modo, cupos por invitado, moderación y rango geográfico opcional.
           </p>
         </div>
       </div>
@@ -206,6 +259,86 @@ export const RoomRulesForm = ({
               className="h-4 w-4 accent-[var(--room-accent)]"
             />
           </label>
+        </div>
+
+        {/* Control opcional de rango por distancia GPS */}
+        <div className="rounded-md bg-surface-container-low border border-outline-variant p-3.5 flex flex-col gap-3">
+          <label className="flex items-center justify-between gap-2 text-xs font-semibold text-on-surface cursor-pointer">
+            <span className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-room-accent" aria-hidden="true" />
+              <span>Limitar pedidos y votos por distancia (GPS)</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={geofenceEnabled}
+              onChange={(e) => setGeofenceEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[var(--room-accent)]"
+            />
+          </label>
+
+          {geofenceEnabled ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="edit-geofence-radius"
+                  className="text-xs text-on-surface-variant"
+                >
+                  Radio permitido en metros (20–5000 m)
+                </label>
+                <input
+                  id="edit-geofence-radius"
+                  type="number"
+                  min={20}
+                  max={5000}
+                  step={10}
+                  value={geofenceRadiusMeters}
+                  onChange={(e) =>
+                    setGeofenceRadiusMeters(
+                      Math.max(20, Math.min(5000, Number(e.target.value) || 20))
+                    )
+                  }
+                  className="w-full min-h-10 rounded-md bg-surface border border-outline-variant px-3 py-2 font-mono text-sm tabular-nums text-on-surface focus:outline-none focus:border-room-accent"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isLocating}
+                  onClick={handleCaptureLocation}
+                  className="min-h-10 w-full"
+                >
+                  {isLocating ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <MapPin className="w-4 h-4 text-room-accent" />
+                  )}
+                  <span>
+                    {geofenceLat !== null && geofenceLng !== null
+                      ? "Actualizar ubicación del lugar"
+                      : "Fijar mi ubicación actual"}
+                  </span>
+                </Button>
+                {geofenceLat !== null && geofenceLng !== null ? (
+                  <span className="font-mono text-[11px] text-room-accent tabular-nums">
+                    Ubicación guardada: {geofenceLat.toFixed(4)},{" "}
+                    {geofenceLng.toFixed(4)}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-on-surface-variant">
+                    Aún sin ubicación fijada
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] text-on-surface-variant">
+              Desactivado: cualquier invitado con el QR o PIN puede participar sin
+              importar la distancia.
+            </p>
+          )}
         </div>
 
         {errorMessage ? (

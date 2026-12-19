@@ -49,7 +49,7 @@ export const hostAddTrackToQueue = async (
       cover_url: track.coverUrl ?? null,
       duration_ms: Math.max(0, track.durationMs ?? 0),
       bpm: track.bpm ?? null,
-      requested_by_name: "Anfitrión",
+      requested_by_name: null,
       status,
       vote_count: status === "queued" ? 1 : 0,
       played_at: status === "playing" ? new Date().toISOString() : null,
@@ -91,7 +91,7 @@ export const hostImportPlaylistToQueue = async (
     cover_url: track.coverUrl ?? null,
     duration_ms: Math.max(0, track.durationMs ?? 0),
     bpm: track.bpm ?? null,
-    requested_by_name: "Playlist del Anfitrión",
+    requested_by_name: null,
     status: "queued",
     vote_count: 0,
   }));

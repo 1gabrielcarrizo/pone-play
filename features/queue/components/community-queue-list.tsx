@@ -13,6 +13,7 @@ interface CommunityQueueListProps {
   pendingOwnItems: QueueItem[];
   guestId: string | null;
   isLoading: boolean;
+  votingDisabled?: boolean;
   onToggleVote: (queueItemId: string) => void;
   onCancelOwnRequest: (queueItemId: string) => void;
   isCancelling: boolean;
@@ -23,6 +24,7 @@ export const CommunityQueueList = ({
   pendingOwnItems,
   guestId,
   isLoading,
+  votingDisabled = false,
   onToggleVote,
   onCancelOwnRequest,
   isCancelling,
@@ -66,7 +68,10 @@ export const CommunityQueueList = ({
       ) : null}
 
       {!isLoading && items.length > 0 ? (
-        <ol id="guest-queue-list" className="flex flex-col gap-2">
+        <ol
+          id="guest-queue-list"
+          className="flex flex-col gap-2 max-h-[440px] overflow-y-auto pr-1"
+        >
           {items.map((item, index) => {
             const isOwnRequest =
               Boolean(guestId) && item.requestedByGuestId === guestId;
@@ -75,7 +80,7 @@ export const CommunityQueueList = ({
               <li
                 key={item.id}
                 className={cn(
-                  "rounded-lg bg-surface border p-3 flex items-center justify-between gap-2.5 transition-colors duration-120",
+                  "rounded-lg bg-surface border p-3 flex items-center justify-between gap-2.5 transition-colors duration-120 shrink-0",
                   index === 0
                     ? "border-room-accent/60"
                     : "border-outline-variant"
@@ -111,36 +116,30 @@ export const CommunityQueueList = ({
                     <span className="text-xs text-on-surface-variant truncate">
                       {item.artist}
                     </span>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      {item.requestedByName ? (
-                        <span className="text-[11px] text-on-surface-variant truncate">
-                          Por {item.requestedByName}
-                        </span>
-                      ) : null}
-                      {isOwnRequest ? (
-                        <button
-                          type="button"
-                          disabled={isCancelling}
-                          onClick={() => onCancelOwnRequest(item.id)}
-                          aria-label={`Cancelar pedido ${item.title} y recuperar cupo`}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-error hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" aria-hidden="true" />
-                          <span>Cancelar</span>
-                        </button>
-                      ) : null}
-                    </div>
+                    {isOwnRequest ? (
+                      <button
+                        type="button"
+                        disabled={isCancelling}
+                        onClick={() => onCancelOwnRequest(item.id)}
+                        aria-label={`Cancelar pedido ${item.title} y recuperar cupo`}
+                        className="mt-0.5 self-start inline-flex items-center gap-1 text-[11px] font-semibold text-error hover:underline cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" aria-hidden="true" />
+                        <span>Cancelar mi pedido</span>
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 
                 {/* Botón de voto grande en zona del pulgar (uso con una mano) */}
                 <button
                   type="button"
+                  disabled={votingDisabled}
                   onClick={() => onToggleVote(item.id)}
                   aria-pressed={item.hasVoted}
                   aria-label={`Votar por ${item.title}`}
                   className={cn(
-                    "shrink-0 min-h-11 min-w-[68px] px-3 rounded-md flex items-center justify-center gap-1.5 font-mono text-sm font-semibold tabular-nums transition-all duration-120 cursor-pointer active:scale-95",
+                    "shrink-0 min-h-11 min-w-[68px] px-3 rounded-md flex items-center justify-center gap-1.5 font-mono text-sm font-semibold tabular-nums transition-all duration-120 cursor-pointer active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed",
                     item.hasVoted
                       ? "bg-room-accent text-room-on-accent border border-transparent"
                       : "bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container"

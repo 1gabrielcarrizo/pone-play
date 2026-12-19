@@ -122,6 +122,14 @@ export const updateRoomClient = async (
   if (v.isAcceptingRequests !== undefined) {
     payload.is_accepting_requests = v.isAcceptingRequests;
   }
+  if (v.geofenceEnabled !== undefined) {
+    payload.geofence_enabled = v.geofenceEnabled;
+  }
+  if (v.geofenceRadiusMeters !== undefined) {
+    payload.geofence_radius_meters = v.geofenceRadiusMeters;
+  }
+  if (v.geofenceLat !== undefined) payload.geofence_lat = v.geofenceLat;
+  if (v.geofenceLng !== undefined) payload.geofence_lng = v.geofenceLng;
 
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase

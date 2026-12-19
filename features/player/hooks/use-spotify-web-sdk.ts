@@ -116,10 +116,20 @@ export const useSpotifyWebSdk = (roomName: string) => {
     }
   }, []);
 
+  const setWebVolume = useCallback(async (volumePercent: number) => {
+    try {
+      const normalized = Math.min(1, Math.max(0, volumePercent / 100));
+      await playerRef.current?.setVolume?.(normalized);
+    } catch {
+      // Fallback handled by Spotify Web API command
+    }
+  }, []);
+
   return {
     webDeviceId,
     sdkStatus,
     sdkError,
     activateWebAudio,
+    setWebVolume,
   };
 };

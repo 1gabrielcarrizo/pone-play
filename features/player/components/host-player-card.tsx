@@ -70,14 +70,14 @@ export const HostPlayerCard = ({
     }
     volumeTimerRef.current = window.setTimeout(() => {
       onVolumeChange(nextValue);
-    }, 180);
+    }, 150);
 
     if (volumeResetRef.current) {
       window.clearTimeout(volumeResetRef.current);
     }
     volumeResetRef.current = window.setTimeout(() => {
       setOptimisticVolume(null);
-    }, 2200);
+    }, 4200);
   };
 
   const handleInstantPlayPause = () => {

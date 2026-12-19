@@ -47,6 +47,10 @@ export const updateRoomSchema = z.object({
   requestCooldownSeconds: z.coerce.number().int().min(0).max(3600).optional(),
   requireApproval: z.boolean().optional(),
   isAcceptingRequests: z.boolean().optional(),
+  geofenceEnabled: z.boolean().optional(),
+  geofenceRadiusMeters: z.coerce.number().int().min(20).max(5000).optional(),
+  geofenceLat: z.number().min(-90).max(90).nullable().optional(),
+  geofenceLng: z.number().min(-180).max(180).nullable().optional(),
 });
 
 export type CreateRoomInput = z.input<typeof createRoomSchema>;

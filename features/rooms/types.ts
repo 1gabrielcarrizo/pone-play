@@ -18,6 +18,10 @@ export interface Room {
   requestCooldownSeconds: number;
   requireApproval: boolean;
   isAcceptingRequests: boolean;
+  geofenceEnabled: boolean;
+  geofenceRadiusMeters: number;
+  geofenceLat: number | null;
+  geofenceLng: number | null;
   createdAt: string;
   updatedAt: string;
 }

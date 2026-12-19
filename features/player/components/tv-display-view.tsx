@@ -11,6 +11,7 @@ import {
 } from "@/features/rooms/utils/room-mapper";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card } from "@/shared/components/ui/card";
+import { extractCoverPalette } from "@/shared/lib/cover-color";
 import { formatVoteCount } from "@/shared/lib/format";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
@@ -21,6 +22,10 @@ interface TvDisplayViewProps {
 
 export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
   const [room, setRoom] = useState<Room>(initialRoom);
+  const [coverPalette, setCoverPalette] = useState<{
+    primary: string;
+    secondary: string;
+  } | null>(null);
   const { data: queue } = useRoomQueue(room.id, null);
 
   useEffect(() => {
@@ -50,6 +55,24 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
   }, [initialRoom.id]);
 
   const nowPlaying = queue?.nowPlaying ?? null;
+  const coverUrl = nowPlaying?.coverUrl ?? null;
+
+  // Extrae el color vibrante dominante de la portada de la canción actual
+  useEffect(() => {
+    let active = true;
+    void extractCoverPalette(coverUrl).then((palette) => {
+      if (active) {
+        setCoverPalette(palette);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [coverUrl]);
+
+  const activeAccent = coverPalette?.primary ?? room.accentColor;
+  const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
+
   const upcoming = (queue?.queued ?? []).slice(0, 4);
   const origin =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
@@ -57,29 +80,35 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
 
   return (
     <div
-      style={buildRoomThemeStyle(room.accentColor, room.accentSecondary)}
+      style={buildRoomThemeStyle(activeAccent, activeSecondary)}
       className="relative min-h-screen overflow-hidden room-ambient-canvas text-on-surface flex flex-col justify-between p-gutter-lg xl:p-10 gap-gutter-lg"
     >
-      {/* Fondo dinámico inmersivo con la portada de la canción actual */}
-      {nowPlaying?.coverUrl ? (
+      {/* Fondo cinematográfico bien visible con la portada + color dinámico de la canción */}
+      {coverUrl ? (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={nowPlaying.coverUrl}
+            src={coverUrl}
             alt=""
-            className="w-full h-full object-cover scale-115 blur-3xl opacity-45 transition-all duration-700"
+            className="w-full h-full object-cover scale-110 blur-2xl opacity-70 transition-all duration-700"
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#080B0E]/82 via-[#080B0E]/68 to-[#080B0E]/88" />
+          <div
+            className="absolute inset-0 transition-colors duration-700"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(8,11,14,0.58) 0%, rgba(8,11,14,0.44) 50%, rgba(8,11,14,0.72) 100%)",
+            }}
+          />
         </div>
       ) : null}
 
       {/* Barra superior TV */}
       <header className="relative z-10 flex items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-lg overflow-hidden border border-outline-variant bg-surface/80 backdrop-blur flex items-center justify-center shrink-0">
+          <div className="w-16 h-16 rounded-lg overflow-hidden border border-white/15 bg-[#080B0E]/65 backdrop-blur-md flex items-center justify-center shrink-0">
             {room.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -92,16 +121,16 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
             )}
           </div>
           <div className="min-w-0">
-            <h1 className="font-headline text-3xl xl:text-4xl font-bold text-on-surface truncate">
+            <h1 className="font-headline text-3xl xl:text-4xl font-bold text-on-surface truncate drop-shadow">
               {room.name}
             </h1>
-            <p className="text-base text-on-surface-variant">
+            <p className="text-base text-on-surface/85">
               PonePlay • {room.mode === "gym" ? "Modo Gym" : "Modo Fiesta"}
             </p>
           </div>
         </div>
 
-        <Badge variant="accent" withDot className="text-base px-4 py-2">
+        <Badge variant="accent" withDot className="text-base px-4 py-2 backdrop-blur-md">
           EN VIVO
         </Badge>
       </header>
@@ -110,13 +139,13 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch flex-1">
         {/* Izquierda: Sonando ahora + Próximos temas */}
         <section className="lg:col-span-8 flex flex-col justify-between gap-gutter-lg">
-          <Card className="p-gutter-xl bg-surface/80 backdrop-blur-md flex flex-col sm:flex-row items-center gap-gutter-xl border-room-accent/60">
-            <div className="w-44 h-44 xl:w-56 xl:h-56 rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0 shadow-2xl">
-              {nowPlaying?.coverUrl ? (
+          <Card className="p-gutter-xl bg-[#0B0F15]/68 backdrop-blur-xl flex flex-col sm:flex-row items-center gap-gutter-xl border-room-accent/65">
+            <div className="w-44 h-44 xl:w-56 xl:h-56 rounded-xl overflow-hidden bg-surface-container-low border-2 border-room-accent/50 flex items-center justify-center shrink-0 shadow-2xl">
+              {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={nowPlaying.coverUrl}
-                  alt={`Portada de ${nowPlaying.title}`}
+                  src={coverUrl}
+                  alt={`Portada de ${nowPlaying?.title ?? ""}`}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -139,10 +168,10 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                 ) : null}
               </div>
 
-              <h2 className="font-headline text-3xl sm:text-4xl xl:text-5xl font-bold text-on-surface leading-tight line-clamp-2">
+              <h2 className="font-headline text-3xl sm:text-4xl xl:text-5xl font-bold text-on-surface leading-tight line-clamp-2 drop-shadow">
                 {nowPlaying ? nowPlaying.title : "Escanea el QR y elige la música"}
               </h2>
-              <p className="text-xl xl:text-2xl text-on-surface-variant truncate">
+              <p className="text-xl xl:text-2xl text-on-surface/85 truncate">
                 {nowPlaying
                   ? nowPlaying.artist
                   : "Las canciones más votadas suenan a continuación"}
@@ -150,7 +179,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
             </div>
           </Card>
 
-          <Card className="p-gutter-lg bg-surface/80 backdrop-blur-md flex flex-col gap-gutter-md flex-1">
+          <Card className="p-gutter-lg bg-[#0B0F15]/68 backdrop-blur-xl flex flex-col gap-gutter-md flex-1 border-white/10">
             <div className="flex items-center gap-2.5">
               <Flame className="w-6 h-6 text-room-accent" aria-hidden="true" />
               <h3 className="font-headline text-2xl font-semibold text-on-surface">
@@ -166,7 +195,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                 <p className="font-headline text-xl font-semibold text-on-surface">
                   ¡La cola está vacía!
                 </p>
-                <p className="text-base text-on-surface-variant">
+                <p className="text-base text-on-surface/80">
                   Escanea el QR y pide las próximas canciones desde tu celular.
                 </p>
               </div>
@@ -175,13 +204,13 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                 {upcoming.map((item, idx) => (
                   <li
                     key={item.id}
-                    className="rounded-lg bg-surface-container-low/90 border border-outline-variant p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-lg bg-[#080B0E]/65 border border-white/10 p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-mono text-lg font-bold text-room-accent tabular-nums w-8 shrink-0">
                         #{idx + 1}
                       </span>
-                      <div className="w-12 h-12 rounded-md overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
+                      <div className="w-12 h-12 rounded-md overflow-hidden bg-surface border border-white/10 flex items-center justify-center shrink-0">
                         {item.coverUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -197,7 +226,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                         <p className="font-headline text-lg font-semibold text-on-surface truncate">
                           {item.title}
                         </p>
-                        <p className="text-sm text-on-surface-variant truncate">
+                        <p className="text-sm text-on-surface/75 truncate">
                           {item.artist}
                         </p>
                       </div>
@@ -215,7 +244,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
 
         {/* Derecha: QR Gigante escaneable a distancia + PIN */}
         <aside className="lg:col-span-4 flex">
-          <Card className="w-full p-gutter-xl bg-surface/85 backdrop-blur-md flex flex-col items-center justify-center text-center gap-gutter-lg border-room-accent/50">
+          <Card className="w-full p-gutter-xl bg-[#0B0F15]/72 backdrop-blur-xl flex flex-col items-center justify-center text-center gap-gutter-lg border-room-accent/60">
             <div className="flex flex-col items-center gap-1.5">
               <div className="inline-flex items-center gap-2 text-room-accent text-sm font-semibold uppercase tracking-wider">
                 <Smartphone className="w-4 h-4" aria-hidden="true" />
@@ -226,7 +255,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
               </h3>
             </div>
 
-            <div className="rounded-xl bg-white p-5 border-4 border-room-accent shadow-lg">
+            <div className="rounded-xl bg-white p-5 border-4 border-room-accent shadow-2xl">
               <QRCodeSVG
                 value={shareUrl}
                 size={260}
@@ -237,10 +266,10 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
             </div>
 
             <div className="flex flex-col items-center gap-2">
-              <span className="text-sm text-on-surface-variant">
+              <span className="text-sm text-on-surface/80">
                 O entra con el código PIN
               </span>
-              <span className="font-mono text-4xl xl:text-5xl font-bold tracking-[0.22em] text-room-accent tabular-nums bg-surface-container-low border border-outline-variant rounded-lg px-6 py-3">
+              <span className="font-mono text-4xl xl:text-5xl font-bold tracking-[0.22em] text-room-accent tabular-nums bg-[#080B0E]/75 border border-room-accent/40 rounded-lg px-6 py-3">
                 {room.pinCode}
               </span>
             </div>
