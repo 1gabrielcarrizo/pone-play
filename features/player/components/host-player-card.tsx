@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {
   Disc3,
+  Globe,
+  Loader2,
   Pause,
   Play,
   SkipBack,
@@ -11,6 +13,7 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
+import type { WebSdkStatus } from "@/features/player/hooks/use-spotify-web-sdk";
 import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -21,6 +24,8 @@ interface HostPlayerCardProps {
   playback: PlaybackState | null;
   devices: PlaybackDevice[];
   activeDeviceId?: string;
+  webSdkStatus: WebSdkStatus;
+  isUsingWebPlayer: boolean;
   playerError: string | null;
   hasAutoEnqueuedNext: boolean;
   onTogglePlayPause: () => void;
@@ -35,6 +40,8 @@ export const HostPlayerCard = ({
   playback,
   devices,
   activeDeviceId,
+  webSdkStatus,
+  isUsingWebPlayer,
   playerError,
   hasAutoEnqueuedNext,
   onTogglePlayPause,
@@ -58,15 +65,27 @@ export const HostPlayerCard = ({
         </h2>
         <Badge variant="accent" withDot>
           <Sparkles className="w-3 h-3" aria-hidden="true" />
-          <span>{hasAutoEnqueuedNext ? "Siguiente lista (Crossfade)" : "Auto-cola 5s activa"}</span>
+          <span>
+            {hasAutoEnqueuedNext ? "Siguiente enviada a Spotify" : "Auto-cola activa"}
+          </span>
         </Badge>
       </div>
 
-      {/* Selector de dispositivo de Spotify Connect */}
+      {/* Selector de dispositivo (PonePlay Web integrado o app oficial Spotify Connect) */}
       <div className="flex items-center gap-2 rounded-md bg-surface-container-low border border-outline-variant px-3 py-2">
-        <Speaker className="w-4 h-4 text-room-accent shrink-0" aria-hidden="true" />
+        {webSdkStatus === "loading" && devices.length === 0 ? (
+          <Loader2
+            className="w-4 h-4 text-room-accent animate-spin shrink-0"
+            aria-hidden="true"
+          />
+        ) : isUsingWebPlayer ? (
+          <Globe className="w-4 h-4 text-room-accent shrink-0" aria-hidden="true" />
+        ) : (
+          <Speaker className="w-4 h-4 text-room-accent shrink-0" aria-hidden="true" />
+        )}
+
         <label htmlFor="spotify-device-select" className="sr-only">
-          Dispositivo de reproducción Spotify Connect
+          Dispositivo de reproducción Spotify
         </label>
         {devices.length > 0 ? (
           <select
@@ -81,13 +100,16 @@ export const HostPlayerCard = ({
                 value={device.id}
                 className="bg-surface text-on-surface"
               >
-                {device.name} ({device.type}){device.isActive ? " • Activo" : ""}
+                {device.name}
+                {device.isActive ? " • Activo" : ""}
               </option>
             ))}
           </select>
         ) : (
           <span className="text-xs text-on-surface-variant">
-            Abre tu app de Spotify (PC, celular o parlante) para activar audio
+            {webSdkStatus === "loading"
+              ? "Iniciando reproductor web integrado de Spotify..."
+              : "Abre tu app oficial de Spotify o recarga para activar el reproductor web"}
           </span>
         )}
       </div>
@@ -109,15 +131,17 @@ export const HostPlayerCard = ({
 
         <div className="flex flex-col min-w-0 gap-1">
           <h3 className="font-headline text-xl font-bold text-on-surface truncate">
-            {track ? track.title : "Sin reproducción activa"}
+            {track ? track.title : "Listo para reproducir"}
           </h3>
           <p className="text-sm text-on-surface-variant truncate">
             {track
               ? track.artist
-              : "Dale Play en tu Spotify o elige un tema de la cola"}
+              : "Toca Play o elige cualquier tema de la cola o tus playlists"}
           </p>
           <p className="text-[11px] text-on-surface-variant/80">
-            Activa Crossfade (5s) en ajustes de tu app Spotify para mezclas suaves.
+            {isUsingWebPlayer
+              ? "Sonando directo en este navegador. Para usar tu Crossfade de Spotify (0s–12s), elige tu app oficial arriba."
+              : "Conectado a tu app oficial de Spotify: respeta automáticamente tu configuración de Crossfade (0s–12s)."}
           </p>
         </div>
       </div>

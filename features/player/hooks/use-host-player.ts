@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSpotifyWebSdk } from "@/features/player/hooks/use-spotify-web-sdk";
 import {
   fetchSpotifyPlayerState,
   sendSpotifyPlayerCommand,
 } from "@/features/player/services/spotify-player-client";
 import { usePlayerStore } from "@/features/player/stores/player-store";
+import type { PlaybackDevice } from "@/features/player/types";
 import {
   hostAddTrackToQueue,
   hostMarkItemPlaying,
@@ -14,17 +16,20 @@ import {
 import type { QueueItem } from "@/features/queue/types";
 
 const PLAYER_POLL_MS = 3_000;
-const AUTO_ENQUEUE_WINDOW_MS = 14_000;
+// 20s window guarantees the winning track reaches Spotify before ANY crossfade (0s up to Spotify's 12s max)
+const AUTO_ENQUEUE_WINDOW_MS = 20_000;
 const MIN_REMAINING_FOR_ENQUEUE_MS = 2_000;
 
 interface UseHostPlayerOptions {
   roomId: string;
+  roomName: string;
   nowPlayingDb: QueueItem | null;
   queuedItems: QueueItem[];
 }
 
 export const useHostPlayer = ({
   roomId,
+  roomName,
   nowPlayingDb,
   queuedItems,
 }: UseHostPlayerOptions) => {
@@ -38,7 +43,9 @@ export const useHostPlayer = ({
     undefined
   );
 
-  // Refs to prevent duplicate auto-enqueue or DB sync calls between polls
+  const { webDeviceId, sdkStatus, sdkError, activateWebAudio } =
+    useSpotifyWebSdk(roomName);
+
   const enqueuedForCurrentTrackRef = useRef<string | null>(null);
   const lastSyncedExternalIdRef = useRef<string | null>(null);
 
@@ -50,11 +57,39 @@ export const useHostPlayer = ({
   });
 
   const playback = playerQuery.data?.playback ?? null;
-  const devices = playerQuery.data?.devices ?? [];
-  const activeDeviceId =
-    selectedDeviceId ?? playback?.activeDevice?.id ?? devices[0]?.id;
 
-  // Sync Zustand global playback store
+  const devices: PlaybackDevice[] = useMemo(() => {
+    const apiDevices = playerQuery.data?.devices ?? [];
+    if (!webDeviceId) {
+      return apiDevices;
+    }
+
+    const alreadyListed = apiDevices.some((d) => d.id === webDeviceId);
+    if (alreadyListed) {
+      return apiDevices;
+    }
+
+    return [
+      {
+        id: webDeviceId,
+        name: "PonePlay Web (Este navegador)",
+        type: "Computer",
+        isActive: !playback?.activeDevice,
+        volumePercent: 75,
+      },
+      ...apiDevices,
+    ];
+  }, [playerQuery.data?.devices, webDeviceId, playback?.activeDevice]);
+
+  // Prefer explicit selection -> active Spotify Connect device -> embedded PonePlay Web SDK -> first available
+  const activeDeviceId =
+    selectedDeviceId ??
+    playback?.activeDevice?.id ??
+    webDeviceId ??
+    devices[0]?.id;
+
+  const isUsingWebPlayer = Boolean(webDeviceId && activeDeviceId === webDeviceId);
+
   useEffect(() => {
     syncFromPlayback(playback);
   }, [playback, syncFromPlayback]);
@@ -103,7 +138,7 @@ export const useHostPlayer = ({
     queryClient,
   ]);
 
-  // Auto-enqueue top voted track ~14s before track end for native 5s Spotify Crossfade
+  // Auto-enqueue top voted track 20s before end so Spotify applies host's native crossfade (0s–12s)
   useEffect(() => {
     const currentTrack = playback?.currentTrack;
     const topQueued = queuedItems[0];
@@ -152,6 +187,10 @@ export const useHostPlayer = ({
     refreshAfterMs = 450
   ) => {
     setCommandError(null);
+    if (isUsingWebPlayer) {
+      await activateWebAudio();
+    }
+
     try {
       await action();
       window.setTimeout(() => {
@@ -195,23 +234,39 @@ export const useHostPlayer = ({
     );
   };
 
+  const togglePlayPause = async () => {
+    if (playback?.isPlaying) {
+      await runCommand(() =>
+        sendSpotifyPlayerCommand({ action: "pause", deviceId: activeDeviceId })
+      );
+      return;
+    }
+
+    // If nothing is loaded in Spotify yet and there's a song in the queue, start it directly!
+    if (!playback?.currentTrack && queuedItems[0]?.trackUri) {
+      await playQueueItemNow(queuedItems[0]);
+      return;
+    }
+
+    await runCommand(() =>
+      sendSpotifyPlayerCommand({ action: "play", deviceId: activeDeviceId })
+    );
+  };
+
   return {
     playback,
     devices,
     activeDeviceId,
     setSelectedDeviceId,
+    webSdkStatus: sdkStatus,
+    isUsingWebPlayer,
     isLoadingPlayer: playerQuery.isLoading,
     playerError:
       commandError ??
+      sdkError ??
       (playerQuery.error instanceof Error ? playerQuery.error.message : null),
     autoEnqueuedTrackId,
-    togglePlayPause: () =>
-      runCommand(() =>
-        sendSpotifyPlayerCommand({
-          action: playback?.isPlaying ? "pause" : "play",
-          deviceId: activeDeviceId,
-        })
-      ),
+    togglePlayPause,
     playPrevious: () =>
       runCommand(() =>
         sendSpotifyPlayerCommand({

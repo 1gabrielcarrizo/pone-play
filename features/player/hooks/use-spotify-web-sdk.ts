@@ -1,0 +1,125 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SpotifyWebPlayerInstance } from "@/features/player/adapters/spotify-sdk-types";
+
+const SPOTIFY_SDK_SCRIPT_ID = "spotify-web-playback-sdk";
+const SPOTIFY_SDK_SRC = "https://sdk.scdn.co/spotify-player.js";
+
+export type WebSdkStatus = "loading" | "ready" | "error";
+
+const fetchEphemeralPlaybackToken = async (): Promise<string | null> => {
+  try {
+    const res = await fetch("/api/spotify/token", { cache: "no-store" });
+    if (!res.ok) {
+      return null;
+    }
+    const data = (await res.json()) as { accessToken?: string };
+    return data.accessToken ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export const useSpotifyWebSdk = (roomName: string) => {
+  const [webDeviceId, setWebDeviceId] = useState<string | null>(null);
+  const [sdkStatus, setSdkStatus] = useState<WebSdkStatus>("loading");
+  const [sdkError, setSdkError] = useState<string | null>(null);
+  const playerRef = useRef<SpotifyWebPlayerInstance | null>(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const initPlayer = () => {
+      if (isCancelled || !window.Spotify?.Player) {
+        return;
+      }
+
+      const player = new window.Spotify.Player({
+        name: `PonePlay Web — ${roomName.slice(0, 28)}`,
+        volume: 0.75,
+        getOAuthToken: (callback) => {
+          void fetchEphemeralPlaybackToken().then((token) => {
+            if (token) {
+              callback(token);
+            }
+          });
+        },
+      });
+
+      player.addListener("ready", ({ device_id }) => {
+        if (isCancelled) return;
+        setWebDeviceId(device_id);
+        setSdkStatus("ready");
+        setSdkError(null);
+      });
+
+      player.addListener("not_ready", () => {
+        if (isCancelled) return;
+        setWebDeviceId(null);
+      });
+
+      player.addListener("initialization_error", ({ message }) => {
+        if (isCancelled) return;
+        setSdkStatus("error");
+        setSdkError(message || "No pudimos inicializar el reproductor web.");
+      });
+
+      player.addListener("authentication_error", () => {
+        if (isCancelled) return;
+        setSdkStatus("error");
+        setSdkError(
+          "Tu sesión de Spotify expiró o falta el permiso de reproducción web. Reconecta Spotify."
+        );
+      });
+
+      player.addListener("account_error", () => {
+        if (isCancelled) return;
+        setSdkStatus("error");
+        setSdkError(
+          "El reproductor integrado requiere una cuenta de Spotify Premium."
+        );
+      });
+
+      playerRef.current = player;
+      void player.connect();
+    };
+
+    if (window.Spotify?.Player) {
+      initPlayer();
+    } else {
+      window.onSpotifyWebPlaybackSDKReady = initPlayer;
+
+      if (!document.getElementById(SPOTIFY_SDK_SCRIPT_ID)) {
+        const script = document.createElement("script");
+        script.id = SPOTIFY_SDK_SCRIPT_ID;
+        script.src = SPOTIFY_SDK_SRC;
+        script.async = true;
+        document.body.appendChild(script);
+      }
+    }
+
+    return () => {
+      isCancelled = true;
+      if (playerRef.current) {
+        playerRef.current.disconnect();
+        playerRef.current = null;
+      }
+    };
+  }, [roomName]);
+
+  const activateWebAudio = useCallback(async () => {
+    try {
+      await playerRef.current?.activateElement?.();
+    } catch {
+      // Safe fallback when browser does not require explicit element activation
+    }
+  }, []);
+
+  return {
+    webDeviceId,
+    sdkStatus,
+    sdkError,
+    activateWebAudio,
+  };
+};

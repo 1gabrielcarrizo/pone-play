@@ -78,6 +78,7 @@ export const HostLiveConsole = ({
 
   const player = useHostPlayer({
     roomId: room.id,
+    roomName: room.name,
     nowPlayingDb,
     queuedItems,
   });
@@ -210,6 +211,8 @@ export const HostLiveConsole = ({
               playback={player.playback}
               devices={player.devices}
               activeDeviceId={player.activeDeviceId}
+              webSdkStatus={player.webSdkStatus}
+              isUsingWebPlayer={player.isUsingWebPlayer}
               playerError={player.playerError}
               hasAutoEnqueuedNext={Boolean(player.autoEnqueuedTrackId)}
               onTogglePlayPause={player.togglePlayPause}
