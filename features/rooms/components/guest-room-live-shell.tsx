@@ -135,7 +135,9 @@ export const GuestRoomLiveShell = ({
     return ids;
   }, [nowPlaying, queuedItems, pendingApprovalItems]);
 
-  const isLimitReached = activeOwnRequestCount >= room.maxRequestsPerGuest;
+  const hasRequestLimit = room.maxRequestsPerGuest > 0;
+  const isLimitReached =
+    hasRequestLimit && activeOwnRequestCount >= room.maxRequestsPerGuest;
   const showReconnectBanner = !isOnline || roomReconnecting || queueReconnecting;
 
   if (!room.isLive) {
@@ -198,13 +200,19 @@ export const GuestRoomLiveShell = ({
             </div>
           </div>
 
-          <Badge
-            id="request-limit-label"
-            variant={isLimitReached ? "error" : "mono"}
-            className="shrink-0"
-          >
-            {activeOwnRequestCount}/{room.maxRequestsPerGuest} pedidos
-          </Badge>
+          {hasRequestLimit ? (
+            <Badge
+              id="request-limit-label"
+              variant={isLimitReached ? "error" : "mono"}
+              className="shrink-0"
+            >
+              {activeOwnRequestCount}/{room.maxRequestsPerGuest} pedidos
+            </Badge>
+          ) : (
+            <Badge variant="accent" withDot className="shrink-0">
+              En Vivo
+            </Badge>
+          )}
         </header>
 
         {showReconnectBanner ? (

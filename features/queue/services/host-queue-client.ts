@@ -51,7 +51,8 @@ export const hostAddTrackToQueue = async (
       bpm: track.bpm ?? null,
       requested_by_name: null,
       status,
-      vote_count: status === "queued" ? 1 : 0,
+      vote_count: 0,
+      shuffle_order: Math.random(),
       played_at: status === "playing" ? new Date().toISOString() : null,
     })
     .select("*")
@@ -94,6 +95,7 @@ export const hostImportPlaylistToQueue = async (
     requested_by_name: null,
     status: "queued",
     vote_count: 0,
+    shuffle_order: Math.random(),
   }));
 
   const { error } = await supabase.from("queue_items").insert(rows);
@@ -180,10 +182,23 @@ export const hostRequeueTrack = async (queueItemId: string): Promise<void> => {
   const supabase = createSupabaseBrowserClient();
   const { error } = await supabase
     .from("queue_items")
-    .update({ status: "queued", vote_count: 1 })
+    .update({ status: "queued", shuffle_order: Math.random() })
     .eq("id", queueItemId);
 
   if (error) {
     throw new Error(error.message);
   }
+};
+
+export const hostShuffleQueue = async (roomId: string): Promise<number> => {
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("shuffle_room_queue", {
+    p_room_id: roomId,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return Number(data ?? 0);
 };

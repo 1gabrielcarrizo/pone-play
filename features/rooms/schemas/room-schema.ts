@@ -25,8 +25,8 @@ export const createRoomSchema = z.object({
   themePreset: roomThemePresetSchema.default("verde"),
   accentColor: hexColorSchema.default("#10B981"),
   accentSecondary: hexColorSchema.default("#10B981"),
-  maxRequestsPerGuest: z.coerce.number().int().min(1).max(20).default(3),
-  requestCooldownSeconds: z.coerce.number().int().min(0).max(3600).default(180),
+  maxRequestsPerGuest: z.coerce.number().int().min(0).max(50).default(0),
+  requestCooldownSeconds: z.coerce.number().int().min(0).max(3600).default(0),
   requireApproval: z.boolean().default(false),
 });
 
@@ -43,7 +43,7 @@ export const updateRoomSchema = z.object({
   accentSecondary: hexColorSchema.optional(),
   logoUrl: z.string().url().nullable().optional(),
   isLive: z.boolean().optional(),
-  maxRequestsPerGuest: z.coerce.number().int().min(1).max(20).optional(),
+  maxRequestsPerGuest: z.coerce.number().int().min(0).max(50).optional(),
   requestCooldownSeconds: z.coerce.number().int().min(0).max(3600).optional(),
   requireApproval: z.boolean().optional(),
   isAcceptingRequests: z.boolean().optional(),

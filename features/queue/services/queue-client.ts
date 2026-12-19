@@ -39,7 +39,7 @@ export const fetchRoomQueueClient = async (
       .eq("room_id", roomId)
       .in("status", ["playing", "queued", "pending_approval"])
       .order("vote_count", { ascending: false })
-      .order("created_at", { ascending: true }),
+      .order("shuffle_order", { ascending: true }),
     guestId
       ? supabase
           .from("queue_votes")

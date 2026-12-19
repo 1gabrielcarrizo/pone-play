@@ -16,6 +16,7 @@ export interface QueueItem {
   requestedByName: string | null;
   status: QueueItemStatus;
   voteCount: number;
+  shuffleOrder: number;
   createdAt: string;
   playedAt: string | null;
   hasVoted: boolean;

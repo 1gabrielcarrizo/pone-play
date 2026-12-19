@@ -17,6 +17,7 @@ export interface DbQueueItemRow {
   requested_by_name: string | null;
   status: string;
   vote_count: number;
+  shuffle_order?: number | null;
   created_at: string;
   played_at: string | null;
 }
@@ -55,6 +56,7 @@ export const mapDbQueueItemToQueueItem = (
     ? (row.status as QueueItemStatus)
     : "queued",
   voteCount: row.vote_count ?? 0,
+  shuffleOrder: row.shuffle_order ?? 0,
   createdAt: row.created_at,
   playedAt: row.played_at ?? null,
   hasVoted: votedItemIds?.has(row.id) ?? false,
@@ -64,6 +66,9 @@ export const sortQueuedItems = (items: readonly QueueItem[]): QueueItem[] =>
   [...items].sort((a, b) => {
     if (b.voteCount !== a.voteCount) {
       return b.voteCount - a.voteCount;
+    }
+    if (a.shuffleOrder !== b.shuffleOrder) {
+      return a.shuffleOrder - b.shuffleOrder;
     }
     return a.createdAt.localeCompare(b.createdAt);
   });

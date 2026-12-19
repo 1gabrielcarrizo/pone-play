@@ -30,8 +30,6 @@ export const CreateRoomModal = ({
   const [name, setName] = useState("");
   const [mode, setMode] = useState<RoomMode>("party");
   const [presetId, setPresetId] = useState<RoomThemePresetId>("verde");
-  const [maxRequests, setMaxRequests] = useState(3);
-  const [cooldownMinutes, setCooldownMinutes] = useState(3);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen) {
@@ -52,8 +50,8 @@ export const CreateRoomModal = ({
       themePreset: selectedPreset.id,
       accentColor: selectedPreset.accent,
       accentSecondary: selectedPreset.secondary,
-      maxRequestsPerGuest: maxRequests,
-      requestCooldownSeconds: cooldownMinutes * 60,
+      maxRequestsPerGuest: 0,
+      requestCooldownSeconds: 0,
       requireApproval: false,
     };
 
@@ -203,50 +201,6 @@ export const CreateRoomModal = ({
                   <span className="truncate">{preset.name.split(" ")[0]}</span>
                 </button>
               ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-gutter-sm">
-            <div className="flex flex-col gap-gutter-xs">
-              <label
-                htmlFor="new-room-max-req"
-                className="text-xs font-semibold text-on-surface"
-              >
-                Pedidos por invitado
-              </label>
-              <input
-                id="new-room-max-req"
-                type="number"
-                min={1}
-                max={20}
-                value={maxRequests}
-                onChange={(e) =>
-                  setMaxRequests(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
-                }
-                className="w-full min-h-11 rounded-md bg-surface-container-low border border-outline-variant px-3 py-2 font-mono text-sm tabular-nums text-on-surface focus:outline-none focus:border-room-accent"
-              />
-            </div>
-
-            <div className="flex flex-col gap-gutter-xs">
-              <label
-                htmlFor="new-room-cooldown"
-                className="text-xs font-semibold text-on-surface"
-              >
-                Espera entre pedidos (min)
-              </label>
-              <input
-                id="new-room-cooldown"
-                type="number"
-                min={0}
-                max={60}
-                value={cooldownMinutes}
-                onChange={(e) =>
-                  setCooldownMinutes(
-                    Math.max(0, Math.min(60, Number(e.target.value) || 0))
-                  )
-                }
-                className="w-full min-h-11 rounded-md bg-surface-container-low border border-outline-variant px-3 py-2 font-mono text-sm tabular-nums text-on-surface focus:outline-none focus:border-room-accent"
-              />
             </div>
           </div>
 

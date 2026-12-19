@@ -23,6 +23,7 @@ import { useHostPlayer } from "@/features/player/hooks/use-host-player";
 import {
   roomQueueQueryKey,
   useRoomQueue,
+  useToggleVoteMutation,
 } from "@/features/queue/hooks/use-room-queue";
 import type { RoomQueueSnapshot } from "@/features/queue/services/queue-client";
 import {
@@ -32,6 +33,7 @@ import {
   hostImportPlaylistToQueue,
   hostRemoveQueueItem,
   hostRequeueTrack,
+  hostShuffleQueue,
 } from "@/features/queue/services/host-queue-client";
 import { RoomQrModal } from "@/features/rooms/components/room-qr-modal";
 import { updateRoomClient } from "@/features/rooms/services/rooms-client";
@@ -58,7 +60,11 @@ export const HostLiveConsole = ({
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
 
-  const { data: queue, isLoading: isQueueLoading } = useRoomQueue(room.id, null);
+  const { data: queue, isLoading: isQueueLoading } = useRoomQueue(
+    room.id,
+    host.id
+  );
+  const toggleVote = useToggleVoteMutation(room.id, host.id);
   const recentQuery = useQuery({
     queryKey: ["host-recent-played", room.id],
     queryFn: () => hostFetchRecentPlayed(room.id),
@@ -265,11 +271,17 @@ export const HostLiveConsole = ({
               recentPlayedItems={recentQuery.data ?? []}
               autoEnqueuedTrackId={player.autoEnqueuedTrackId}
               isLoading={isQueueLoading}
+              onToggleVote={(itemId) => {
+                toggleVote.mutate(itemId);
+              }}
+              onShuffleQueue={() => {
+                void hostShuffleQueue(room.id).then(refreshQueue);
+              }}
               onPlayNow={(item) => {
                 void player.playQueueItemNow(item);
               }}
               onApprove={(itemId) => {
-                const key = roomQueueQueryKey(room.id, null);
+                const key = roomQueueQueryKey(room.id, host.id);
                 queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
                   if (!prev) return prev;
                   const target = prev.pendingApproval.find((i) => i.id === itemId);
@@ -285,7 +297,7 @@ export const HostLiveConsole = ({
                 void hostApproveQueueItem(itemId).finally(refreshQueue);
               }}
               onRemove={(itemId) => {
-                const key = roomQueueQueryKey(room.id, null);
+                const key = roomQueueQueryKey(room.id, host.id);
                 queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
                   if (!prev) return prev;
                   return {

@@ -1,8 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import {
-  ArrowUpDown,
   Check,
   Clock,
   Flame,
@@ -10,6 +8,8 @@ import {
   Music2,
   Play,
   RotateCcw,
+  Shuffle,
+  ThumbsUp,
   Trash2,
 } from "lucide-react";
 import type { QueueItem } from "@/features/queue/types";
@@ -20,14 +20,14 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/lib/cn";
 import { formatVoteCount } from "@/shared/lib/format";
 
-type QueueSortOption = "votes" | "newest" | "alpha-asc" | "alpha-desc";
-
 interface HostQueueModerationProps {
   queuedItems: QueueItem[];
   pendingApprovalItems: QueueItem[];
   recentPlayedItems: QueueItem[];
   autoEnqueuedTrackId: string | null;
   isLoading: boolean;
+  onToggleVote: (itemId: string) => void;
+  onShuffleQueue: () => void;
   onPlayNow: (item: QueueItem) => void;
   onApprove: (itemId: string) => void;
   onRemove: (itemId: string) => void;
@@ -40,32 +40,14 @@ export const HostQueueModeration = ({
   recentPlayedItems,
   autoEnqueuedTrackId,
   isLoading,
+  onToggleVote,
+  onShuffleQueue,
   onPlayNow,
   onApprove,
   onRemove,
   onRequeue,
 }: HostQueueModerationProps) => {
-  const [queueSort, setQueueSort] = useState<QueueSortOption>("votes");
   const topWinningId = queuedItems[0]?.id ?? null;
-
-  const displayedQueue = useMemo(() => {
-    const items = [...queuedItems];
-    switch (queueSort) {
-      case "newest":
-        return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      case "alpha-asc":
-        return items.sort((a, b) =>
-          a.title.localeCompare(b.title, "es", { sensitivity: "base" })
-        );
-      case "alpha-desc":
-        return items.sort((a, b) =>
-          b.title.localeCompare(a.title, "es", { sensitivity: "base" })
-        );
-      case "votes":
-      default:
-        return items;
-    }
-  }, [queuedItems, queueSort]);
 
   return (
     <div className="flex flex-col gap-gutter-md">
@@ -120,7 +102,7 @@ export const HostQueueModeration = ({
         </Card>
       ) : null}
 
-      {/* Cola principal por votos */}
+      {/* Cola principal por votos (empates aleatorios) */}
       <Card className="flex flex-col gap-gutter-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -132,31 +114,16 @@ export const HostQueueModeration = ({
           </div>
 
           {queuedItems.length > 1 ? (
-            <div className="relative flex items-center">
-              <ArrowUpDown
-                className="w-3.5 h-3.5 text-room-accent absolute left-2.5 pointer-events-none"
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Ordenar vista de la cola"
-                value={queueSort}
-                onChange={(e) => setQueueSort(e.target.value as QueueSortOption)}
-                className="h-8 rounded-md bg-surface-container-low border border-outline-variant pl-7 pr-2.5 text-xs font-semibold text-on-surface focus:outline-none focus:border-room-accent cursor-pointer"
-              >
-                <option value="votes" className="bg-surface">
-                  Más votadas
-                </option>
-                <option value="newest" className="bg-surface">
-                  Recién agregadas
-                </option>
-                <option value="alpha-asc" className="bg-surface">
-                  Título (A → Z)
-                </option>
-                <option value="alpha-desc" className="bg-surface">
-                  Título (Z → A)
-                </option>
-              </select>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onShuffleQueue}
+              aria-label="Mezclar orden aleatorio de canciones empatadas"
+              className="min-h-8 px-2.5 text-xs"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
+              <span>Mezclar</span>
+            </Button>
           ) : null}
         </div>
 
@@ -167,7 +134,7 @@ export const HostQueueModeration = ({
           </div>
         ) : null}
 
-        {!isLoading && displayedQueue.length === 0 ? (
+        {!isLoading && queuedItems.length === 0 ? (
           <div className="py-8 text-center flex flex-col items-center gap-1.5">
             <span className="text-3xl leading-none" aria-hidden="true">
               🌝
@@ -182,9 +149,9 @@ export const HostQueueModeration = ({
           </div>
         ) : null}
 
-        {!isLoading && displayedQueue.length > 0 ? (
-          <ol className="flex flex-col gap-2">
-            {displayedQueue.map((item, index) => {
+        {!isLoading && queuedItems.length > 0 ? (
+          <ol className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1">
+            {queuedItems.map((item, index) => {
               const isQueuedInSpotify = autoEnqueuedTrackId === item.id;
               const isTopWinner = item.id === topWinningId;
               return (
@@ -238,9 +205,31 @@ export const HostQueueModeration = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge variant={isTopWinner ? "accent" : "mono"}>
-                      {formatVoteCount(item.voteCount)}
-                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => onToggleVote(item.id)}
+                      aria-pressed={item.hasVoted}
+                      aria-label={
+                        item.hasVoted
+                          ? `Quitar voto a ${item.title}`
+                          : `Votar por ${item.title}`
+                      }
+                      className={cn(
+                        "min-h-9 min-w-[60px] px-2.5 rounded-pill border inline-flex items-center justify-center gap-1.5 font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                        item.hasVoted
+                          ? "bg-room-accent text-room-on-accent border-room-accent"
+                          : "bg-surface text-on-surface border-outline-variant hover:border-room-accent/60"
+                      )}
+                    >
+                      <ThumbsUp
+                        className={cn(
+                          "w-3.5 h-3.5",
+                          item.hasVoted ? "fill-current" : "text-room-accent"
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span>{formatVoteCount(item.voteCount)}</span>
+                    </button>
                     <Button
                       variant="primary"
                       size="sm"

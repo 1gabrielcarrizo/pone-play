@@ -58,8 +58,8 @@ export const mapDbRoomToRoom = (row: DbRoomRow): Room => ({
     ? (row.music_provider as MusicProviderId)
     : "spotify",
   isLive: Boolean(row.is_live),
-  maxRequestsPerGuest: row.max_requests_per_guest ?? 3,
-  requestCooldownSeconds: row.request_cooldown_seconds ?? 180,
+  maxRequestsPerGuest: row.max_requests_per_guest ?? 0,
+  requestCooldownSeconds: row.request_cooldown_seconds ?? 0,
   requireApproval: Boolean(row.require_approval),
   isAcceptingRequests: Boolean(row.is_accepting_requests),
   geofenceEnabled: Boolean(row.geofence_enabled),

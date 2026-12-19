@@ -188,17 +188,17 @@ export const RoomRulesForm = ({
               htmlFor="edit-max-requests"
               className="text-xs font-semibold text-on-surface"
             >
-              Máximo de pedidos activos por invitado (1–20)
+              Límite de pedidos por invitado (0 = sin límite)
             </label>
             <input
               id="edit-max-requests"
               type="number"
-              min={1}
-              max={20}
+              min={0}
+              max={50}
               value={maxRequestsPerGuest}
               onChange={(e) =>
                 setMaxRequestsPerGuest(
-                  Math.max(1, Math.min(20, Number(e.target.value) || 1))
+                  Math.max(0, Math.min(50, Number(e.target.value) || 0))
                 )
               }
               className="w-full min-h-11 rounded-md bg-surface-container-low border border-outline-variant px-3.5 py-2 font-mono text-sm tabular-nums text-on-surface focus:outline-none focus:border-room-accent"
@@ -210,7 +210,7 @@ export const RoomRulesForm = ({
               htmlFor="edit-cooldown"
               className="text-xs font-semibold text-on-surface"
             >
-              Tiempo de espera / cooldown (segundos)
+              Tiempo de espera en segundos (0 = sin espera)
             </label>
             <input
               id="edit-cooldown"
