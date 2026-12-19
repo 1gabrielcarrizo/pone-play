@@ -25,7 +25,10 @@ import {
   useRoomQueue,
   useToggleVoteMutation,
 } from "@/features/queue/hooks/use-room-queue";
-import type { RoomQueueSnapshot } from "@/features/queue/services/queue-client";
+import {
+  toggleTrackVoteClient,
+  type RoomQueueSnapshot,
+} from "@/features/queue/services/queue-client";
 import {
   hostAddTrackToQueue,
   hostApproveQueueItem,
@@ -80,6 +83,12 @@ export const HostLiveConsole = ({
     [queue?.pendingApproval]
   );
   const nowPlayingDb = queue?.nowPlaying ?? null;
+
+  const queuedByExternalId = useMemo(() => {
+    const map = new Map<string, (typeof queuedItems)[number]>();
+    queuedItems.forEach((item) => map.set(item.externalTrackId, item));
+    return map;
+  }, [queuedItems]);
 
   const existingTrackIds = useMemo(() => {
     const ids = new Set<string>();
@@ -276,6 +285,14 @@ export const HostLiveConsole = ({
           <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
             <HostQuickSearch
               roomMode={room.mode}
+              nowPlayingExternalId={nowPlayingDb?.externalTrackId ?? null}
+              queuedByExternalId={queuedByExternalId}
+              onToggleVote={(itemId) => {
+                toggleVote.mutate(itemId);
+              }}
+              onPlayQueuedItemNow={(item) => {
+                void player.playQueueItemNow(item);
+              }}
               onAddTrack={async (track) => {
                 const key = roomQueueQueryKey(room.id, host.id);
                 if (clearQueuePromiseRef.current) {
@@ -289,18 +306,30 @@ export const HostLiveConsole = ({
                   track,
                   "queued"
                 );
+                // Suma el voto inicial del anfitrión para que suba arriba sobre playlists de 0 votos
+                const voteResult = await toggleTrackVoteClient({
+                  queueItemId: inserted.id,
+                  guestId: host.id,
+                }).catch(() => ({ voted: false, voteCount: inserted.voteCount }));
+
+                const prioritizedItem = {
+                  ...inserted,
+                  hasVoted: voteResult.voted,
+                  voteCount: voteResult.voteCount,
+                };
+
                 queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
                   const base = prev ?? {
                     nowPlaying: null,
                     queued: [],
                     pendingApproval: [],
                   };
-                  if (base.queued.some((i) => i.id === inserted.id)) {
+                  if (base.queued.some((i) => i.id === prioritizedItem.id)) {
                     return base;
                   }
                   return {
                     ...base,
-                    queued: sortQueuedItems([...base.queued, inserted]),
+                    queued: sortQueuedItems([...base.queued, prioritizedItem]),
                   };
                 });
               }}

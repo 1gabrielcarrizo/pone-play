@@ -129,13 +129,27 @@ export const GuestRoomLiveShell = ({
     return inQueued + pendingOwnItems.length;
   }, [guestId, queuedItems, pendingOwnItems.length]);
 
-  const existingTrackIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (nowPlaying) ids.add(nowPlaying.externalTrackId);
-    queuedItems.forEach((item) => ids.add(item.externalTrackId));
-    pendingApprovalItems.forEach((item) => ids.add(item.externalTrackId));
-    return ids;
-  }, [nowPlaying, queuedItems, pendingApprovalItems]);
+  const queuedByExternalId = useMemo(() => {
+    const map = new Map<string, (typeof queuedItems)[number]>();
+    queuedItems.forEach((item) => map.set(item.externalTrackId, item));
+    return map;
+  }, [queuedItems]);
+
+  const pendingTrackIds = useMemo(
+    () => new Set(pendingApprovalItems.map((item) => item.externalTrackId)),
+    [pendingApprovalItems]
+  );
+
+  const handleToggleVote = (queueItemId: string) => {
+    setVoteError(null);
+    toggleVote.mutate(queueItemId, {
+      onError: (err) => {
+        setVoteError(
+          err instanceof Error ? err.message : "No pudimos registrar tu voto."
+        );
+      },
+    });
+  };
 
   const hasRequestLimit = room.maxRequestsPerGuest > 0;
   const isLimitReached =
@@ -280,11 +294,14 @@ export const GuestRoomLiveShell = ({
             roomMode={room.mode}
             isAcceptingRequests={room.isAcceptingRequests}
             isLimitReached={isLimitReached}
-            existingTrackIds={existingTrackIds}
+            nowPlayingExternalId={nowPlaying?.externalTrackId ?? null}
+            queuedByExternalId={queuedByExternalId}
+            pendingTrackIds={pendingTrackIds}
             isSubmitting={submitRequest.isPending}
             onRequestTrack={async (track) => {
               await submitRequest.mutateAsync({ track, guestName: "" });
             }}
+            onToggleVote={handleToggleVote}
           />
         )}
 
@@ -305,18 +322,7 @@ export const GuestRoomLiveShell = ({
           isLoading={isQueueLoading}
           votingDisabled={geofence.isBlockedByDistance}
           isCancelling={cancelRequest.isPending}
-          onToggleVote={(queueItemId) => {
-            setVoteError(null);
-            toggleVote.mutate(queueItemId, {
-              onError: (err) => {
-                setVoteError(
-                  err instanceof Error
-                    ? err.message
-                    : "No pudimos registrar tu voto."
-                );
-              },
-            });
-          }}
+          onToggleVote={handleToggleVote}
           onCancelOwnRequest={(queueItemId) => {
             setVoteError(null);
             cancelRequest.mutate(queueItemId);

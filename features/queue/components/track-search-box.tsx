@@ -2,19 +2,21 @@
 
 import { useState } from "react";
 import {
-  Check,
   Loader2,
   Music2,
   Plus,
   Search,
+  ThumbsUp,
   X,
 } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
+import type { QueueItem } from "@/features/queue/types";
+import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
 import { cn } from "@/shared/lib/cn";
-import { formatDurationMs } from "@/shared/lib/format";
+import { formatDurationMs, formatVoteCount } from "@/shared/lib/format";
 import {
   ROOM_MODE_GENRES,
   type GenreCategory,
@@ -27,8 +29,11 @@ interface TrackSearchBoxProps {
   roomMode: RoomMode;
   isAcceptingRequests: boolean;
   isLimitReached: boolean;
-  existingTrackIds: Set<string>;
+  nowPlayingExternalId: string | null;
+  queuedByExternalId: Map<string, QueueItem>;
+  pendingTrackIds: Set<string>;
   onRequestTrack: (track: NormalizedTrack) => Promise<void>;
+  onToggleVote: (queueItemId: string) => void;
   isSubmitting: boolean;
 }
 
@@ -36,8 +41,11 @@ export const TrackSearchBox = ({
   roomMode,
   isAcceptingRequests,
   isLimitReached,
-  existingTrackIds,
+  nowPlayingExternalId,
+  queuedByExternalId,
+  pendingTrackIds,
   onRequestTrack,
+  onToggleVote,
   isSubmitting,
 }: TrackSearchBoxProps) => {
   const [query, setQuery] = useState("");
@@ -215,7 +223,12 @@ export const TrackSearchBox = ({
 
               <ul className="flex flex-col gap-1.5">
                 {tracks.map((track) => {
-                  const alreadyQueued = existingTrackIds.has(track.externalTrackId);
+                  const isNowPlaying =
+                    nowPlayingExternalId === track.externalTrackId;
+                  const queuedMatch = queuedByExternalId.get(
+                    track.externalTrackId
+                  );
+                  const isPending = pendingTrackIds.has(track.externalTrackId);
                   const isThisSubmitting =
                     isSubmitting && submittingTrackId === track.externalTrackId;
 
@@ -250,22 +263,58 @@ export const TrackSearchBox = ({
                         </div>
                       </div>
 
-                      <Button
-                        variant={alreadyQueued ? "secondary" : "primary"}
-                        size="sm"
-                        disabled={alreadyQueued || isLimitReached || isSubmitting}
-                        onClick={() => handleRequest(track)}
-                        className="shrink-0 min-h-10 px-3"
-                      >
-                        {isThisSubmitting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : alreadyQueued ? (
-                          <Check className="w-4 h-4 text-room-accent" />
-                        ) : (
-                          <Plus className="w-4 h-4" />
-                        )}
-                        <span>{alreadyQueued ? "En cola" : "Pedir"}</span>
-                      </Button>
+                      {isNowPlaying ? (
+                        <Badge variant="accent" withDot className="shrink-0">
+                          Sonando
+                        </Badge>
+                      ) : queuedMatch ? (
+                        <button
+                          type="button"
+                          onClick={() => onToggleVote(queuedMatch.id)}
+                          aria-pressed={queuedMatch.hasVoted}
+                          aria-label={
+                            queuedMatch.hasVoted
+                              ? `Quitar voto a ${track.title}`
+                              : `Votar por ${track.title}`
+                          }
+                          className={cn(
+                            "shrink-0 min-h-10 min-w-[68px] px-3 rounded-pill border inline-flex items-center justify-center gap-1.5 font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                            queuedMatch.hasVoted
+                              ? "bg-room-accent text-room-on-accent border-room-accent"
+                              : "bg-surface text-on-surface border-outline-variant hover:border-room-accent/60"
+                          )}
+                        >
+                          <ThumbsUp
+                            className={cn(
+                              "w-3.5 h-3.5",
+                              queuedMatch.hasVoted
+                                ? "fill-current"
+                                : "text-room-accent"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span>{formatVoteCount(queuedMatch.voteCount)}</span>
+                        </button>
+                      ) : isPending ? (
+                        <Badge variant="neutral" className="shrink-0">
+                          Pendiente
+                        </Badge>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={isLimitReached || isSubmitting}
+                          onClick={() => handleRequest(track)}
+                          className="shrink-0 min-h-10 px-3"
+                        >
+                          {isThisSubmitting ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Plus className="w-4 h-4" />
+                          )}
+                          <span>Pedir</span>
+                        </Button>
+                      )}
                     </li>
                   );
                 })}
