@@ -19,7 +19,7 @@ const HostDashboardContent = async () => {
   const host = await getCurrentHostProfile();
 
   if (!host) {
-    redirect("/?auth=required#acceso-duenos");
+    redirect("/?auth=required");
   }
 
   const rooms = await listHostRoomsServer(host.id);

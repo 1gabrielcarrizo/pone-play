@@ -27,7 +27,7 @@ const HostConsoleContent = async ({ params }: HostRoomConsolePageProps) => {
   const host = await getCurrentHostProfile();
 
   if (!host) {
-    redirect("/?auth=required#acceso-duenos");
+    redirect("/?auth=required");
   }
 
   const { id } = await params;

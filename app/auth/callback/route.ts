@@ -15,19 +15,18 @@ export async function GET(request: NextRequest) {
     const errorUrl = new URL("/", origin);
     errorUrl.searchParams.set("auth", "provider_error");
     errorUrl.searchParams.set("reason", providerError.slice(0, 180));
-    errorUrl.hash = "acceso-duenos";
     return NextResponse.redirect(errorUrl);
   }
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/?auth=missing_code#acceso-duenos`);
+    return NextResponse.redirect(`${origin}/?auth=missing_code`);
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.session?.user) {
-    return NextResponse.redirect(`${origin}/?auth=callback_error#acceso-duenos`);
+    return NextResponse.redirect(`${origin}/?auth=callback_error`);
   }
 
   const { session } = data;
