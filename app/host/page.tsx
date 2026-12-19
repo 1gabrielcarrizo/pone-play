@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { AudioLines, CheckCircle2, Plus, Radio, ShieldAlert } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { SpotifyLoginButton } from "@/features/auth/components/spotify-login-button";
@@ -20,6 +21,7 @@ const HostDashboardSkeleton = () => (
 );
 
 const HostDashboardContent = async () => {
+  await connection();
   const host = await getCurrentHostProfile();
 
   if (!host) {
