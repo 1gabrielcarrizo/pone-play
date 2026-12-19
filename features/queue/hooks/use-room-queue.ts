@@ -36,10 +36,18 @@ export const useRoomQueue = (roomId: string, guestId?: string | null) => {
     }
 
     const supabase = createSupabaseBrowserClient();
+    let debounceTimer: number | null = null;
     const invalidateQueue = () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["room-queue", roomId],
-      });
+      // Agrupa ráfagas de eventos Realtime (ej. importar o vaciar 50+ temas) en 1 solo refetch
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null;
+        void queryClient.invalidateQueries({
+          queryKey: ["room-queue", roomId],
+        });
+      }, 180);
     };
 
     const channel = supabase
@@ -75,6 +83,9 @@ export const useRoomQueue = (roomId: string, guestId?: string | null) => {
       });
 
     return () => {
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
       void supabase.removeChannel(channel);
     };
   }, [roomId, queryClient]);

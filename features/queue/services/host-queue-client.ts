@@ -69,13 +69,18 @@ export const hostImportPlaylistToQueue = async (
   roomId: string,
   tracks: NormalizedTrack[],
   existingTrackIds: Set<string>
-): Promise<number> => {
-  const freshTracks = tracks.filter(
-    (track) => !existingTrackIds.has(track.externalTrackId)
-  );
+): Promise<QueueItem[]> => {
+  const seen = new Set<string>(existingTrackIds);
+  const freshTracks = tracks.filter((track) => {
+    if (seen.has(track.externalTrackId)) {
+      return false;
+    }
+    seen.add(track.externalTrackId);
+    return true;
+  });
 
   if (freshTracks.length === 0) {
-    return 0;
+    return [];
   }
 
   const supabase = createSupabaseBrowserClient();
@@ -98,12 +103,17 @@ export const hostImportPlaylistToQueue = async (
     shuffle_order: Math.random(),
   }));
 
-  const { error } = await supabase.from("queue_items").insert(rows);
+  const { data, error } = await supabase
+    .from("queue_items")
+    .insert(rows)
+    .select("*");
   if (error) {
     throw new Error(error.message);
   }
 
-  return rows.length;
+  return ((data ?? []) as DbQueueItemRow[]).map((row) =>
+    mapDbQueueItemToQueueItem(row)
+  );
 };
 
 export const hostMarkItemPlaying = async (

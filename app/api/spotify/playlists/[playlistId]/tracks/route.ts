@@ -29,6 +29,40 @@ interface SpotifyPlaylistTrackEntry {
   } | null;
 }
 
+interface SpotifyPlaylistPagePayload {
+  items?: SpotifyPlaylistTrackEntry[];
+  total?: number;
+  limit?: number;
+}
+
+const PAGE_SIZE = 50;
+const MAX_PLAYLIST_TRACKS = 500;
+
+const parseTracksFromEntries = (
+  entries: SpotifyPlaylistTrackEntry[] = []
+): NormalizedTrack[] => {
+  const tracks: NormalizedTrack[] = [];
+  for (const entry of entries) {
+    const t = entry.item ?? entry.track;
+    if (!t?.id || !t.uri || !t.name || t.is_local) {
+      continue;
+    }
+    tracks.push({
+      provider: "spotify",
+      externalTrackId: t.id,
+      uri: t.uri,
+      title: t.name,
+      artist:
+        t.artists?.map((a) => a.name).join(", ") || "Artista desconocido",
+      albumName: t.album?.name ?? null,
+      coverUrl: t.album?.images?.[1]?.url ?? t.album?.images?.[0]?.url ?? null,
+      durationMs: t.duration_ms ?? 0,
+      bpm: null,
+    });
+  }
+  return tracks;
+};
+
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ playlistId: string }> }
@@ -44,52 +78,64 @@ export async function GET(
   }
 
   try {
-    // Spotify 2026 Personal Tier supports /playlists/{id}/items (with fallback to /tracks)
-    let response = await spotifyHostApiFetch(
-      `/playlists/${encodeURIComponent(safeId)}/items?limit=50`
+    let basePath = `/playlists/${encodeURIComponent(safeId)}/items`;
+    let firstResponse = await spotifyHostApiFetch(
+      `${basePath}?limit=${PAGE_SIZE}&offset=0`
     );
 
-    if (response.status === 404) {
-      response = await spotifyHostApiFetch(
-        `/playlists/${encodeURIComponent(safeId)}/tracks?limit=50`
+    if (firstResponse.status === 404) {
+      basePath = `/playlists/${encodeURIComponent(safeId)}/tracks`;
+      firstResponse = await spotifyHostApiFetch(
+        `${basePath}?limit=${PAGE_SIZE}&offset=0`
       );
     }
 
-    if (!response.ok) {
+    if (!firstResponse.ok) {
       return NextResponse.json(
         {
           tracks: [],
-          error: `No pudimos leer las canciones de la playlist (${response.status}).`,
+          error: `No pudimos leer las canciones de la playlist (${firstResponse.status}).`,
         },
-        { status: response.status === 403 ? 403 : 502 }
+        { status: firstResponse.status === 403 ? 403 : 502 }
       );
     }
 
-    const payload = (await response.json()) as {
-      items?: SpotifyPlaylistTrackEntry[];
-    };
+    const firstPage = (await firstResponse.json()) as SpotifyPlaylistPagePayload;
+    const allTracks = parseTracksFromEntries(firstPage.items);
+    const total = Math.min(firstPage.total ?? allTracks.length, MAX_PLAYLIST_TRACKS);
 
-    const tracks: NormalizedTrack[] = [];
-    for (const entry of payload.items ?? []) {
-      const t = entry.item ?? entry.track;
-      if (!t?.id || !t.uri || !t.name || t.is_local) {
-        continue;
-      }
-      tracks.push({
-        provider: "spotify",
-        externalTrackId: t.id,
-        uri: t.uri,
-        title: t.name,
-        artist:
-          t.artists?.map((a) => a.name).join(", ") || "Artista desconocido",
-        albumName: t.album?.name ?? null,
-        coverUrl: t.album?.images?.[1]?.url ?? t.album?.images?.[0]?.url ?? null,
-        durationMs: t.duration_ms ?? 0,
-        bpm: null,
-      });
+    // Traer páginas restantes en paralelo para cargar playlists completas rápido (hasta 500 temas)
+    const offsets: number[] = [];
+    for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) {
+      offsets.push(offset);
     }
 
-    return NextResponse.json({ tracks });
+    if (offsets.length > 0) {
+      const restPages = await Promise.all(
+        offsets.map(async (offset) => {
+          const res = await spotifyHostApiFetch(
+            `${basePath}?limit=${PAGE_SIZE}&offset=${offset}`
+          );
+          if (!res.ok) return [];
+          const data = (await res.json()) as SpotifyPlaylistPagePayload;
+          return parseTracksFromEntries(data.items);
+        })
+      );
+
+      for (const pageTracks of restPages) {
+        allTracks.push(...pageTracks);
+      }
+    }
+
+    // Deduplicar canciones repetidas dentro de la misma playlist
+    const seen = new Set<string>();
+    const uniqueTracks = allTracks.filter((track) => {
+      if (seen.has(track.externalTrackId)) return false;
+      seen.add(track.externalTrackId);
+      return true;
+    });
+
+    return NextResponse.json({ tracks: uniqueTracks });
   } catch {
     return NextResponse.json(
       { tracks: [], error: "Error obteniendo los temas de la playlist." },

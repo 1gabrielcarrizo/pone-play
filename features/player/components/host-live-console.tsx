@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,6 +36,7 @@ import {
   hostRequeueTrack,
   hostShuffleQueue,
 } from "@/features/queue/services/host-queue-client";
+import { sortQueuedItems } from "@/features/queue/utils/queue-mapper";
 import { RoomQrModal } from "@/features/rooms/components/room-qr-modal";
 import { updateRoomClient } from "@/features/rooms/services/rooms-client";
 import type { Room } from "@/features/rooms/types";
@@ -60,6 +61,7 @@ export const HostLiveConsole = ({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
+  const clearQueuePromiseRef = useRef<Promise<void> | null>(null);
 
   const { data: queue, isLoading: isQueueLoading } = useRoomQueue(
     room.id,
@@ -237,13 +239,36 @@ export const HostLiveConsole = ({
             <HostPlaylistsPanel
               roomId={room.id}
               onImportTracks={async (tracks) => {
-                const count = await hostImportPlaylistToQueue(
+                const key = roomQueueQueryKey(room.id, host.id);
+                if (clearQueuePromiseRef.current) {
+                  await clearQueuePromiseRef.current;
+                }
+                await queryClient.cancelQueries({
+                  queryKey: ["room-queue", room.id],
+                });
+                const insertedItems = await hostImportPlaylistToQueue(
                   room.id,
                   tracks,
                   existingTrackIds
                 );
-                refreshQueue();
-                return count;
+                if (insertedItems.length > 0) {
+                  queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                    const base = prev ?? {
+                      nowPlaying: null,
+                      queued: [],
+                      pendingApproval: [],
+                    };
+                    const existingIds = new Set(base.queued.map((i) => i.id));
+                    const fresh = insertedItems.filter(
+                      (i) => !existingIds.has(i.id)
+                    );
+                    return {
+                      ...base,
+                      queued: sortQueuedItems([...base.queued, ...fresh]),
+                    };
+                  });
+                }
+                return insertedItems.length;
               }}
             />
           </div>
@@ -252,8 +277,32 @@ export const HostLiveConsole = ({
             <HostQuickSearch
               roomMode={room.mode}
               onAddTrack={async (track) => {
-                await hostAddTrackToQueue(room.id, track, "queued");
-                refreshQueue();
+                const key = roomQueueQueryKey(room.id, host.id);
+                if (clearQueuePromiseRef.current) {
+                  await clearQueuePromiseRef.current;
+                }
+                await queryClient.cancelQueries({
+                  queryKey: ["room-queue", room.id],
+                });
+                const inserted = await hostAddTrackToQueue(
+                  room.id,
+                  track,
+                  "queued"
+                );
+                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                  const base = prev ?? {
+                    nowPlaying: null,
+                    queued: [],
+                    pendingApproval: [],
+                  };
+                  if (base.queued.some((i) => i.id === inserted.id)) {
+                    return base;
+                  }
+                  return {
+                    ...base,
+                    queued: sortQueuedItems([...base.queued, inserted]),
+                  };
+                });
               }}
               onPlayTrackNow={async (track) => {
                 const inserted = await hostAddTrackToQueue(
@@ -282,6 +331,9 @@ export const HostLiveConsole = ({
                 const isCurrentlyPlaying = Boolean(player.playback?.isPlaying);
                 const includePlaying = !isCurrentlyPlaying;
                 const key = roomQueueQueryKey(room.id, host.id);
+                void queryClient.cancelQueries({
+                  queryKey: ["room-queue", room.id],
+                });
                 queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
                   if (!prev) return prev;
                   return {
@@ -293,7 +345,12 @@ export const HostLiveConsole = ({
                 if (includePlaying) {
                   player.notifyPlaybackCleared();
                 }
-                void hostClearQueue(room.id, includePlaying).finally(refreshQueue);
+                clearQueuePromiseRef.current = hostClearQueue(
+                  room.id,
+                  includePlaying
+                ).finally(() => {
+                  clearQueuePromiseRef.current = null;
+                });
               }}
               onPlayNow={(item) => {
                 void player.playQueueItemNow(item);
