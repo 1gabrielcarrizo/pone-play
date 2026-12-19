@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Check, Copy, ExternalLink, QrCode, X } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import type { Room } from "@/features/rooms/types";
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+
+interface RoomQrModalProps {
+  room: Room | null;
+  onClose: () => void;
+}
+
+export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
+  const [copied, setCopied] = useState(false);
+
+  if (!room) {
+    return null;
+  }
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+  const shareUrl = `${origin}/r/${room.slug}`;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qr-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-gutter-md"
+    >
+      <div className="w-full max-w-md rounded-lg bg-surface border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <QrCode className="w-5 h-5 text-room-accent shrink-0" aria-hidden="true" />
+            <h2
+              id="qr-modal-title"
+              className="font-headline text-lg font-semibold text-on-surface truncate"
+            >
+              Acceso a Sala
+            </h2>
+          </div>
+          <Button variant="icon" onClick={onClose} aria-label="Cerrar modal">
+            <X className="w-5 h-5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="flex flex-col items-center gap-gutter-md py-2">
+          <div className="text-center flex flex-col items-center gap-1">
+            <p className="font-headline text-xl font-bold text-on-surface">
+              {room.name}
+            </p>
+            <p className="text-xs text-on-surface-variant">
+              Escanea con la cámara para votar y pedir temas sin iniciar sesión
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-white p-4 border-4 border-room-accent">
+            <QRCodeSVG
+              value={shareUrl}
+              size={220}
+              bgColor="#FFFFFF"
+              fgColor="#080B0E"
+              level="M"
+            />
+          </div>
+
+          <div className="flex items-center gap-gutter-sm">
+            <Badge variant="mono" className="text-base px-4 py-2 tracking-[0.2em]">
+              PIN: {room.pinCode}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="rounded-md bg-surface-container-low border border-outline-variant p-2.5 flex items-center justify-between gap-2">
+          <span className="font-mono text-xs text-on-surface-variant truncate">
+            {shareUrl}
+          </span>
+          <Button variant="secondary" size="sm" onClick={handleCopy}>
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{copied ? "Copiado" : "Copiar"}</span>
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-gutter-sm">
+          <Link
+            href={`/r/${room.slug}`}
+            target="_blank"
+            className="min-h-11 rounded-md bg-room-accent text-room-on-accent font-semibold text-sm inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+          >
+            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+            <span>Vista Invitado</span>
+          </Link>
+          <Button variant="secondary" onClick={onClose}>
+            Cerrar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
