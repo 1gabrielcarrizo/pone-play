@@ -266,7 +266,7 @@ export const HostRoomsWorkspace = ({
             />
 
             <RoomRulesForm
-              key={`rules-${activeRoom.id}-${activeRoom.updatedAt}`}
+              key={`rules-${activeRoom.id}`}
               room={activeRoom}
               isSaving={updateRoom.isPending}
               onSave={async (changes) => {

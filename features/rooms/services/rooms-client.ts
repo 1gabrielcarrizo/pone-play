@@ -49,7 +49,7 @@ export const createRoomClient = async (
   const values = parsed.data;
 
   for (let attempt = 0; attempt < MAX_CREATE_RETRIES; attempt += 1) {
-    const slug = generateRoomSlug(values.name);
+    const slug = generateRoomSlug(values.name, attempt > 0);
     const pinCode = generateRoomPin();
 
     const { data, error } = await supabase

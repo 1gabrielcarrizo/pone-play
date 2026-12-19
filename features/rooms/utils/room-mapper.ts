@@ -71,7 +71,7 @@ const randomAlphaNumeric = (length = 4): string => {
   return result;
 };
 
-export const generateRoomSlug = (name: string): string => {
+export const generateRoomSlug = (name: string, withSuffix = false): string => {
   const base = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -81,7 +81,7 @@ export const generateRoomSlug = (name: string): string => {
     .slice(0, 32);
 
   const safeBase = base || "sala";
-  return `${safeBase}-${randomAlphaNumeric(4)}`;
+  return withSuffix ? `${safeBase}-${randomAlphaNumeric(4)}` : safeBase;
 };
 
 export const generateRoomPin = (): string => {
