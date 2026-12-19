@@ -159,6 +159,19 @@ export const hostRemoveQueueItem = async (
   }
 };
 
+export const hostClearQueue = async (roomId: string): Promise<void> => {
+  const supabase = createSupabaseBrowserClient();
+  const { error } = await supabase
+    .from("queue_items")
+    .update({ status: "removed" })
+    .eq("room_id", roomId)
+    .eq("status", "queued");
+
+  if (error) {
+    throw new Error(error.message);
+  }
+};
+
 export const hostFetchRecentPlayed = async (
   roomId: string
 ): Promise<QueueItem[]> => {

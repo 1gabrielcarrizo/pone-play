@@ -29,6 +29,7 @@ import type { RoomQueueSnapshot } from "@/features/queue/services/queue-client";
 import {
   hostAddTrackToQueue,
   hostApproveQueueItem,
+  hostClearQueue,
   hostFetchRecentPlayed,
   hostImportPlaylistToQueue,
   hostRemoveQueueItem,
@@ -276,6 +277,14 @@ export const HostLiveConsole = ({
               }}
               onShuffleQueue={() => {
                 void hostShuffleQueue(room.id).then(refreshQueue);
+              }}
+              onClearQueue={() => {
+                const key = roomQueueQueryKey(room.id, host.id);
+                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                  if (!prev) return prev;
+                  return { ...prev, queued: [] };
+                });
+                void hostClearQueue(room.id).finally(refreshQueue);
               }}
               onPlayNow={(item) => {
                 void player.playQueueItemNow(item);

@@ -13,6 +13,7 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
+import { useSmoothPlaybackProgress } from "@/features/player/hooks/use-smooth-playback-progress";
 import type { WebSdkStatus } from "@/features/player/hooks/use-spotify-web-sdk";
 import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
 import { Badge } from "@/shared/components/ui/badge";
@@ -57,10 +58,21 @@ export const HostPlayerCard = ({
   const volumeResetRef = useRef<number | null>(null);
 
   const track = playback?.currentTrack ?? null;
+  const trackId = track?.externalTrackId ?? null;
   const durationMs = playback?.durationMs ?? 0;
-  const progressMs = playback?.progressMs ?? 0;
+  const serverProgressMs = playback?.progressMs ?? 0;
+  const isPlayingFromServer = Boolean(playback?.isPlaying);
   const effectiveVolume = optimisticVolume ?? playback?.volumePercent ?? 75;
-  const effectivePlaying = optimisticPlaying ?? Boolean(playback?.isPlaying);
+  const effectivePlaying = optimisticPlaying ?? isPlayingFromServer;
+
+  const { displayProgressMs, handleInstantSeek } = useSmoothPlaybackProgress({
+    trackId,
+    serverProgressMs,
+    durationMs,
+    effectivePlaying,
+    isPlayingFromServer,
+    onCommitSeek: onSeek,
+  });
 
   const handleInstantVolume = (nextValue: number) => {
     setOptimisticVolume(nextValue);
@@ -175,20 +187,20 @@ export const HostPlayerCard = ({
         </div>
       </div>
 
-      {/* Barra de progreso */}
+      {/* Barra de progreso fluida */}
       <div className="flex flex-col gap-1">
         <input
           type="range"
           aria-label="Progreso de la canción"
           min={0}
           max={Math.max(1, durationMs)}
-          value={Math.min(progressMs, Math.max(1, durationMs))}
+          value={Math.min(displayProgressMs, Math.max(1, durationMs))}
           disabled={!track}
-          onChange={(e) => onSeek(Number(e.target.value))}
+          onChange={(e) => handleInstantSeek(Number(e.target.value))}
           className="w-full room-slider cursor-pointer disabled:opacity-40"
         />
         <div className="flex items-center justify-between font-mono text-xs text-on-surface-variant tabular-nums">
-          <span>{formatDurationMs(progressMs)}</span>
+          <span>{formatDurationMs(displayProgressMs)}</span>
           <span>{formatDurationMs(durationMs)}</span>
         </div>
       </div>

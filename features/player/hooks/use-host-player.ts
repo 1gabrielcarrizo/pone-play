@@ -386,14 +386,26 @@ export const useHostPlayer = ({
       ),
     playNextWinningTrack,
     playQueueItemNow,
-    seekTo: (positionMs: number) =>
-      runCommand(() =>
+    seekTo: (positionMs: number) => {
+      const safePos = Math.max(0, Math.round(positionMs));
+      queryClient.setQueryData<SpotifyPlayerResponse>(
+        ["host-spotify-player", roomId],
+        (prev) => {
+          if (!prev?.playback) return prev;
+          return {
+            ...prev,
+            playback: { ...prev.playback, progressMs: safePos },
+          };
+        }
+      );
+      return runCommand(() =>
         sendSpotifyPlayerCommand({
           action: "seek",
-          positionMs,
+          positionMs: safePos,
           deviceId: activeDeviceId,
         })
-      ),
+      );
+    },
     setVolume,
     transferDevice: (deviceId: string) => {
       setSelectedDeviceId(deviceId);

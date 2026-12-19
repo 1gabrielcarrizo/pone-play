@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Check,
   Clock,
@@ -28,6 +29,7 @@ interface HostQueueModerationProps {
   isLoading: boolean;
   onToggleVote: (itemId: string) => void;
   onShuffleQueue: () => void;
+  onClearQueue: () => void;
   onPlayNow: (item: QueueItem) => void;
   onApprove: (itemId: string) => void;
   onRemove: (itemId: string) => void;
@@ -42,12 +44,22 @@ export const HostQueueModeration = ({
   isLoading,
   onToggleVote,
   onShuffleQueue,
+  onClearQueue,
   onPlayNow,
   onApprove,
   onRemove,
   onRequeue,
 }: HostQueueModerationProps) => {
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const topWinningId = queuedItems[0]?.id ?? null;
+
+  useEffect(() => {
+    if (!confirmingClear) {
+      return;
+    }
+    const timer = window.setTimeout(() => setConfirmingClear(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmingClear]);
 
   return (
     <div className="flex flex-col gap-gutter-md">
@@ -113,17 +125,57 @@ export const HostQueueModeration = ({
             <Badge variant="mono">{queuedItems.length}</Badge>
           </div>
 
-          {queuedItems.length > 1 ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onShuffleQueue}
-              aria-label="Mezclar orden aleatorio de canciones empatadas"
-              className="min-h-8 px-2.5 text-xs"
-            >
-              <Shuffle className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
-              <span>Mezclar</span>
-            </Button>
+          {queuedItems.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              {queuedItems.length > 1 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onShuffleQueue}
+                  aria-label="Mezclar orden aleatorio de canciones empatadas"
+                  className="min-h-8 px-2.5 text-xs"
+                >
+                  <Shuffle className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
+                  <span>Mezclar</span>
+                </Button>
+              ) : null}
+
+              {confirmingClear ? (
+                <>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmingClear(false);
+                      onClearQueue();
+                    }}
+                    className="min-h-8 px-2.5 text-xs"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Confirmar borrar</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmingClear(false)}
+                    className="min-h-8 px-2 text-xs"
+                  >
+                    Cancelar
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setConfirmingClear(true)}
+                  aria-label="Eliminar todas las canciones en cola"
+                  className="min-h-8 px-2.5 text-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Eliminar todo</span>
+                </Button>
+              )}
+            </div>
           ) : null}
         </div>
 
