@@ -58,12 +58,28 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
   return (
     <div
       style={buildRoomThemeStyle(room.accentColor, room.accentSecondary)}
-      className="min-h-screen room-ambient-canvas text-on-surface flex flex-col justify-between p-gutter-lg xl:p-10 gap-gutter-lg"
+      className="relative min-h-screen overflow-hidden room-ambient-canvas text-on-surface flex flex-col justify-between p-gutter-lg xl:p-10 gap-gutter-lg"
     >
+      {/* Fondo dinámico inmersivo con la portada de la canción actual */}
+      {nowPlaying?.coverUrl ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={nowPlaying.coverUrl}
+            alt=""
+            className="w-full h-full object-cover scale-115 blur-3xl opacity-45 transition-all duration-700"
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#080B0E]/82 via-[#080B0E]/68 to-[#080B0E]/88" />
+        </div>
+      ) : null}
+
       {/* Barra superior TV */}
-      <header className="flex items-center justify-between gap-gutter-md">
+      <header className="relative z-10 flex items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-lg overflow-hidden border border-outline-variant bg-surface flex items-center justify-center shrink-0">
+          <div className="w-16 h-16 rounded-lg overflow-hidden border border-outline-variant bg-surface/80 backdrop-blur flex items-center justify-center shrink-0">
             {room.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -91,11 +107,11 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
       </header>
 
       {/* Cuerpo principal 2 columnas optimizado para lectura a distancia */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch flex-1">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch flex-1">
         {/* Izquierda: Sonando ahora + Próximos temas */}
         <section className="lg:col-span-8 flex flex-col justify-between gap-gutter-lg">
-          <Card className="p-gutter-xl flex flex-col sm:flex-row items-center gap-gutter-xl border-room-accent/60">
-            <div className="w-44 h-44 xl:w-56 xl:h-56 rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+          <Card className="p-gutter-xl bg-surface/80 backdrop-blur-md flex flex-col sm:flex-row items-center gap-gutter-xl border-room-accent/60">
+            <div className="w-44 h-44 xl:w-56 xl:h-56 rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0 shadow-2xl">
               {nowPlaying?.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -134,7 +150,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
             </div>
           </Card>
 
-          <Card className="p-gutter-lg flex flex-col gap-gutter-md flex-1">
+          <Card className="p-gutter-lg bg-surface/80 backdrop-blur-md flex flex-col gap-gutter-md flex-1">
             <div className="flex items-center gap-2.5">
               <Flame className="w-6 h-6 text-room-accent" aria-hidden="true" />
               <h3 className="font-headline text-2xl font-semibold text-on-surface">
@@ -159,7 +175,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                 {upcoming.map((item, idx) => (
                   <li
                     key={item.id}
-                    className="rounded-lg bg-surface-container-low border border-outline-variant p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-lg bg-surface-container-low/90 border border-outline-variant p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-mono text-lg font-bold text-room-accent tabular-nums w-8 shrink-0">
@@ -199,7 +215,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
 
         {/* Derecha: QR Gigante escaneable a distancia + PIN */}
         <aside className="lg:col-span-4 flex">
-          <Card className="w-full p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-lg border-room-accent/50">
+          <Card className="w-full p-gutter-xl bg-surface/85 backdrop-blur-md flex flex-col items-center justify-center text-center gap-gutter-lg border-room-accent/50">
             <div className="flex flex-col items-center gap-1.5">
               <div className="inline-flex items-center gap-2 text-room-accent text-sm font-semibold uppercase tracking-wider">
                 <Smartphone className="w-4 h-4" aria-hidden="true" />

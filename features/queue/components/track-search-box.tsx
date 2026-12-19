@@ -12,6 +12,7 @@ import {
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
 import { cn } from "@/shared/lib/cn";
 import { formatDurationMs } from "@/shared/lib/format";
 import {
@@ -133,30 +134,12 @@ export const TrackSearchBox = ({
             ) : null}
           </div>
 
-          {/* Chips rápidos adaptados al modo Fiesta / Gym */}
-          <div
-            aria-label="Filtros de género y energía"
-            className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar pb-0.5"
-          >
-            {chips.map((chip) => {
-              const isSelected = activeChip === chip;
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => handleChipClick(chip)}
-                  className={cn(
-                    "shrink-0 min-h-9 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors duration-120 cursor-pointer",
-                    isSelected
-                      ? "bg-room-accent text-room-on-accent"
-                      : "bg-surface border border-outline-variant text-on-surface-variant hover:text-on-surface"
-                  )}
-                >
-                  {chip}
-                </button>
-              );
-            })}
-          </div>
+          {/* Chips rápidos con scroll horizontal */}
+          <GenreChipsBar
+            chips={chips}
+            activeChip={activeChip}
+            onSelect={handleChipClick}
+          />
 
           {feedback ? (
             <p

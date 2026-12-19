@@ -5,7 +5,7 @@ import { Loader2, Music2, Play, Plus, Search, X } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
-import { cn } from "@/shared/lib/cn";
+import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
 import { formatDurationMs } from "@/shared/lib/format";
 import {
   ROOM_MODE_CHIPS,
@@ -101,23 +101,12 @@ export const HostQuickSearch = ({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar">
-        {chips.map((chip) => (
-          <button
-            key={chip}
-            type="button"
-            onClick={() => handleChipClick(chip)}
-            className={cn(
-              "shrink-0 min-h-8 px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer",
-              activeChip === chip
-                ? "bg-room-accent text-room-on-accent"
-                : "bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-on-surface"
-            )}
-          >
-            {chip}
-          </button>
-        ))}
-      </div>
+      <GenreChipsBar
+        chips={chips}
+        activeChip={activeChip}
+        onSelect={handleChipClick}
+        compact
+      />
 
       {feedback ? (
         <p role="status" className="text-xs font-semibold text-room-accent">

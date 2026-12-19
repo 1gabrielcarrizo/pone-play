@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ListMusic, Loader2, Plus } from "lucide-react";
+import { ArrowUpDown, Check, ListMusic, Loader2, Plus, Search } from "lucide-react";
 import { SpotifyLoginButton } from "@/features/auth/components/spotify-login-button";
 import {
   fetchHostSpotifyPlaylists,
@@ -12,6 +12,8 @@ import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import type { NormalizedTrack } from "@/shared/types/domain";
+
+type PlaylistSortOption = "recent" | "alpha-asc" | "alpha-desc" | "tracks-desc" | "tracks-asc";
 
 interface HostPlaylistsPanelProps {
   roomId: string;
@@ -25,6 +27,8 @@ export const HostPlaylistsPanel = ({
   const [importingId, setImportingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<PlaylistSortOption>("recent");
+  const [filterText, setFilterText] = useState("");
 
   const playlistsQuery = useQuery({
     queryKey: ["host-spotify-playlists"],
@@ -33,9 +37,38 @@ export const HostPlaylistsPanel = ({
     retry: 0,
   });
 
-  const playlists = playlistsQuery.data?.playlists ?? [];
   const reauthRequired = Boolean(playlistsQuery.data?.reauthRequired);
   const loadError = playlistsQuery.data?.error;
+
+  const visiblePlaylists = useMemo(() => {
+    const raw = playlistsQuery.data?.playlists ?? [];
+    const needle = filterText.trim().toLowerCase();
+    const filtered = needle
+      ? raw.filter(
+          (pl) =>
+            pl.name.toLowerCase().includes(needle) ||
+            pl.ownerName.toLowerCase().includes(needle)
+        )
+      : [...raw];
+
+    switch (sortBy) {
+      case "alpha-asc":
+        return filtered.sort((a, b) =>
+          a.name.localeCompare(b.name, "es", { sensitivity: "base" })
+        );
+      case "alpha-desc":
+        return filtered.sort((a, b) =>
+          b.name.localeCompare(a.name, "es", { sensitivity: "base" })
+        );
+      case "tracks-desc":
+        return filtered.sort((a, b) => b.trackCount - a.trackCount);
+      case "tracks-asc":
+        return filtered.sort((a, b) => a.trackCount - b.trackCount);
+      case "recent":
+      default:
+        return filtered;
+    }
+  }, [playlistsQuery.data?.playlists, filterText, sortBy]);
 
   const handleLoadPlaylist = async (playlistId: string, name: string) => {
     setErrorMessage(null);
@@ -75,11 +108,59 @@ export const HostPlaylistsPanel = ({
               Mis Playlists de Spotify
             </h2>
             <p className="text-xs text-on-surface-variant">
-              Carga una playlist entera en la cola con un clic como base musical.
+              Ordena o busca tus playlists y carga una entera en la cola con 1 clic.
             </p>
           </div>
         </div>
       </div>
+
+      {!reauthRequired && (playlistsQuery.data?.playlists?.length ?? 0) > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="relative">
+            <Search
+              className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Filtrar playlists"
+              placeholder="Filtrar playlists..."
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              className="w-full h-9 rounded-md bg-surface-container-low border border-outline-variant pl-8 pr-3 text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-room-accent"
+            />
+          </div>
+
+          <div className="relative flex items-center">
+            <ArrowUpDown
+              className="w-3.5 h-3.5 text-room-accent absolute left-2.5 pointer-events-none"
+              aria-hidden="true"
+            />
+            <select
+              aria-label="Ordenar playlists"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as PlaylistSortOption)}
+              className="w-full h-9 rounded-md bg-surface-container-low border border-outline-variant pl-8 pr-2.5 text-xs font-semibold text-on-surface focus:outline-none focus:border-room-accent cursor-pointer"
+            >
+              <option value="recent" className="bg-surface">
+                Recientes (Spotify)
+              </option>
+              <option value="alpha-asc" className="bg-surface">
+                Alfabético (A → Z)
+              </option>
+              <option value="alpha-desc" className="bg-surface">
+                Alfabético (Z → A)
+              </option>
+              <option value="tracks-desc" className="bg-surface">
+                Más canciones primero
+              </option>
+              <option value="tracks-asc" className="bg-surface">
+                Menos canciones primero
+              </option>
+            </select>
+          </div>
+        </div>
+      ) : null}
 
       {statusMessage ? (
         <p
@@ -116,15 +197,15 @@ export const HostPlaylistsPanel = ({
         </div>
       ) : null}
 
-      {!playlistsQuery.isLoading && !reauthRequired && playlists.length === 0 ? (
+      {!playlistsQuery.isLoading && !reauthRequired && visiblePlaylists.length === 0 ? (
         <p className="text-xs text-on-surface-variant py-3 text-center">
-          No encontramos playlists en tu cuenta de Spotify.
+          No hay playlists que coincidan con el filtro.
         </p>
       ) : null}
 
-      {!playlistsQuery.isLoading && playlists.length > 0 ? (
+      {!playlistsQuery.isLoading && visiblePlaylists.length > 0 ? (
         <ul className="flex flex-col gap-1.5 max-h-64 overflow-y-auto pr-1">
-          {playlists.map((playlist) => {
+          {visiblePlaylists.map((playlist) => {
             const isThisLoading = importingId === playlist.id;
             return (
               <li

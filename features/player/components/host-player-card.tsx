@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Disc3,
   Globe,
@@ -51,11 +51,40 @@ export const HostPlayerCard = ({
   onVolumeChange,
   onSelectDevice,
 }: HostPlayerCardProps) => {
-  const [draftVolume, setDraftVolume] = useState<number | null>(null);
+  const [optimisticVolume, setOptimisticVolume] = useState<number | null>(null);
+  const [optimisticPlaying, setOptimisticPlaying] = useState<boolean | null>(null);
+  const volumeTimerRef = useRef<number | null>(null);
+  const volumeResetRef = useRef<number | null>(null);
+
   const track = playback?.currentTrack ?? null;
   const durationMs = playback?.durationMs ?? 0;
   const progressMs = playback?.progressMs ?? 0;
-  const effectiveVolume = draftVolume ?? playback?.volumePercent ?? 75;
+  const effectiveVolume = optimisticVolume ?? playback?.volumePercent ?? 75;
+  const effectivePlaying = optimisticPlaying ?? Boolean(playback?.isPlaying);
+
+  const handleInstantVolume = (nextValue: number) => {
+    setOptimisticVolume(nextValue);
+
+    if (volumeTimerRef.current) {
+      window.clearTimeout(volumeTimerRef.current);
+    }
+    volumeTimerRef.current = window.setTimeout(() => {
+      onVolumeChange(nextValue);
+    }, 180);
+
+    if (volumeResetRef.current) {
+      window.clearTimeout(volumeResetRef.current);
+    }
+    volumeResetRef.current = window.setTimeout(() => {
+      setOptimisticVolume(null);
+    }, 2200);
+  };
+
+  const handleInstantPlayPause = () => {
+    setOptimisticPlaying(!effectivePlaying);
+    onTogglePlayPause();
+    window.setTimeout(() => setOptimisticPlaying(null), 1500);
+  };
 
   return (
     <Card className="flex flex-col gap-gutter-md">
@@ -177,11 +206,11 @@ export const HostPlayerCard = ({
           <Button
             variant="primary"
             size="lg"
-            onClick={onTogglePlayPause}
-            aria-label={playback?.isPlaying ? "Pausar" : "Reproducir"}
-            className="min-w-14 h-12 rounded-full px-5"
+            onClick={handleInstantPlayPause}
+            aria-label={effectivePlaying ? "Pausar" : "Reproducir"}
+            className="min-w-14 h-12 rounded-full px-5 active:scale-95"
           >
-            {playback?.isPlaying ? (
+            {effectivePlaying ? (
               <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
             ) : (
               <Play className="w-5 h-5 fill-current" aria-hidden="true" />
@@ -204,17 +233,7 @@ export const HostPlayerCard = ({
             min={0}
             max={100}
             value={effectiveVolume}
-            onChange={(e) => setDraftVolume(Number(e.target.value))}
-            onMouseUp={(e) => {
-              const val = Number((e.target as HTMLInputElement).value);
-              setDraftVolume(null);
-              onVolumeChange(val);
-            }}
-            onTouchEnd={(e) => {
-              const val = Number((e.target as HTMLInputElement).value);
-              setDraftVolume(null);
-              onVolumeChange(val);
-            }}
+            onChange={(e) => handleInstantVolume(Number(e.target.value))}
             className="w-full room-slider cursor-pointer"
           />
           <span className="font-mono text-xs text-on-surface-variant tabular-nums w-9 text-right">

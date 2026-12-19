@@ -1,6 +1,8 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import {
+  ArrowUpDown,
   Check,
   Clock,
   Flame,
@@ -17,6 +19,8 @@ import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/lib/cn";
 import { formatVoteCount } from "@/shared/lib/format";
+
+type QueueSortOption = "votes" | "newest" | "alpha-asc" | "alpha-desc";
 
 interface HostQueueModerationProps {
   queuedItems: QueueItem[];
@@ -41,6 +45,28 @@ export const HostQueueModeration = ({
   onRemove,
   onRequeue,
 }: HostQueueModerationProps) => {
+  const [queueSort, setQueueSort] = useState<QueueSortOption>("votes");
+  const topWinningId = queuedItems[0]?.id ?? null;
+
+  const displayedQueue = useMemo(() => {
+    const items = [...queuedItems];
+    switch (queueSort) {
+      case "newest":
+        return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      case "alpha-asc":
+        return items.sort((a, b) =>
+          a.title.localeCompare(b.title, "es", { sensitivity: "base" })
+        );
+      case "alpha-desc":
+        return items.sort((a, b) =>
+          b.title.localeCompare(a.title, "es", { sensitivity: "base" })
+        );
+      case "votes":
+      default:
+        return items;
+    }
+  }, [queuedItems, queueSort]);
+
   return (
     <div className="flex flex-col gap-gutter-md">
       {/* Pendientes de aprobación manual */}
@@ -96,14 +122,42 @@ export const HostQueueModeration = ({
 
       {/* Cola principal por votos */}
       <Card className="flex flex-col gap-gutter-sm">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-room-accent" aria-hidden="true" />
             <h2 className="font-headline text-lg font-semibold text-on-surface">
               Cola de Canciones por Votos
             </h2>
+            <Badge variant="mono">{queuedItems.length}</Badge>
           </div>
-          <Badge variant="mono">{queuedItems.length}</Badge>
+
+          {queuedItems.length > 1 ? (
+            <div className="relative flex items-center">
+              <ArrowUpDown
+                className="w-3.5 h-3.5 text-room-accent absolute left-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                aria-label="Ordenar vista de la cola"
+                value={queueSort}
+                onChange={(e) => setQueueSort(e.target.value as QueueSortOption)}
+                className="h-8 rounded-md bg-surface-container-low border border-outline-variant pl-7 pr-2.5 text-xs font-semibold text-on-surface focus:outline-none focus:border-room-accent cursor-pointer"
+              >
+                <option value="votes" className="bg-surface">
+                  Más votadas
+                </option>
+                <option value="newest" className="bg-surface">
+                  Recién agregadas
+                </option>
+                <option value="alpha-asc" className="bg-surface">
+                  Título (A → Z)
+                </option>
+                <option value="alpha-desc" className="bg-surface">
+                  Título (Z → A)
+                </option>
+              </select>
+            </div>
+          ) : null}
         </div>
 
         {isLoading ? (
@@ -113,7 +167,7 @@ export const HostQueueModeration = ({
           </div>
         ) : null}
 
-        {!isLoading && queuedItems.length === 0 ? (
+        {!isLoading && displayedQueue.length === 0 ? (
           <div className="py-8 text-center flex flex-col items-center gap-1.5">
             <span className="text-3xl leading-none" aria-hidden="true">
               🌝
@@ -128,16 +182,17 @@ export const HostQueueModeration = ({
           </div>
         ) : null}
 
-        {!isLoading && queuedItems.length > 0 ? (
+        {!isLoading && displayedQueue.length > 0 ? (
           <ol className="flex flex-col gap-2">
-            {queuedItems.map((item, index) => {
+            {displayedQueue.map((item, index) => {
               const isQueuedInSpotify = autoEnqueuedTrackId === item.id;
+              const isTopWinner = item.id === topWinningId;
               return (
                 <li
                   key={item.id}
                   className={cn(
                     "rounded-md bg-surface-container-low border p-2.5 flex items-center justify-between gap-2.5",
-                    index === 0
+                    isTopWinner
                       ? "border-room-accent/60"
                       : "border-outline-variant"
                   )}
@@ -146,7 +201,7 @@ export const HostQueueModeration = ({
                     <span
                       className={cn(
                         "font-mono text-xs font-semibold tabular-nums w-6 text-center shrink-0",
-                        index === 0 ? "text-room-accent" : "text-on-surface-variant"
+                        isTopWinner ? "text-room-accent" : "text-on-surface-variant"
                       )}
                     >
                       #{index + 1}
@@ -183,7 +238,7 @@ export const HostQueueModeration = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge variant={index === 0 ? "accent" : "mono"}>
+                    <Badge variant={isTopWinner ? "accent" : "mono"}>
                       {formatVoteCount(item.voteCount)}
                     </Badge>
                     <Button

@@ -20,7 +20,11 @@ import { HostPlaylistsPanel } from "@/features/player/components/host-playlists-
 import { HostQuickSearch } from "@/features/player/components/host-quick-search";
 import { HostQueueModeration } from "@/features/player/components/host-queue-moderation";
 import { useHostPlayer } from "@/features/player/hooks/use-host-player";
-import { useRoomQueue } from "@/features/queue/hooks/use-room-queue";
+import {
+  roomQueueQueryKey,
+  useRoomQueue,
+} from "@/features/queue/hooks/use-room-queue";
+import type { RoomQueueSnapshot } from "@/features/queue/services/queue-client";
 import {
   hostAddTrackToQueue,
   hostApproveQueueItem,
@@ -265,10 +269,34 @@ export const HostLiveConsole = ({
                 void player.playQueueItemNow(item);
               }}
               onApprove={(itemId) => {
-                void hostApproveQueueItem(itemId).then(refreshQueue);
+                const key = roomQueueQueryKey(room.id, null);
+                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                  if (!prev) return prev;
+                  const target = prev.pendingApproval.find((i) => i.id === itemId);
+                  if (!target) return prev;
+                  return {
+                    ...prev,
+                    pendingApproval: prev.pendingApproval.filter(
+                      (i) => i.id !== itemId
+                    ),
+                    queued: [...prev.queued, { ...target, status: "queued" }],
+                  };
+                });
+                void hostApproveQueueItem(itemId).finally(refreshQueue);
               }}
               onRemove={(itemId) => {
-                void hostRemoveQueueItem(itemId).then(refreshQueue);
+                const key = roomQueueQueryKey(room.id, null);
+                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                  if (!prev) return prev;
+                  return {
+                    ...prev,
+                    queued: prev.queued.filter((i) => i.id !== itemId),
+                    pendingApproval: prev.pendingApproval.filter(
+                      (i) => i.id !== itemId
+                    ),
+                  };
+                });
+                void hostRemoveQueueItem(itemId).finally(refreshQueue);
               }}
               onRequeue={(itemId) => {
                 void hostRequeueTrack(itemId).then(refreshQueue);
