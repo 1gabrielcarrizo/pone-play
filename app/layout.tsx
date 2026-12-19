@@ -4,6 +4,7 @@ import {
   Spline_Sans_Mono,
   Wix_Madefor_Display,
 } from "next/font/google";
+import { PwaProvider } from "@/shared/components/providers/pwa-provider";
 import { QueryProvider } from "@/shared/components/providers/query-provider";
 import "./globals.css";
 
@@ -26,9 +27,30 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PonePlay — Música colaborativa en tiempo real",
+  applicationName: "PonePlay",
+  title: {
+    default: "PonePlay — Música colaborativa en tiempo real",
+    template: "%s — PonePlay",
+  },
   description:
     "Vota en vivo por tus canciones favoritas o crea una sala colaborativa personalizada para tu fiesta, evento o gimnasio.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "PonePlay",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
@@ -45,7 +67,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`dark ${wixMadeforDisplay.variable} ${radioCanadaBig.variable} ${splineSansMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-canvas-bg text-on-surface font-body flex flex-col">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          {children}
+          <PwaProvider />
+        </QueryProvider>
       </body>
     </html>
   );

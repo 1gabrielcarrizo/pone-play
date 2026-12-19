@@ -40,7 +40,7 @@ export const PinJoinForm = () => {
 
       if (error) {
         setErrorMessage(
-          "No pudimos verificar el PIN. Asegúrate de haber ejecutado la migración SQL en Supabase."
+          "No pudimos verificar el PIN en este momento. Inténtalo de nuevo."
         );
         return;
       }
