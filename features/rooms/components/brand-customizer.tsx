@@ -1,9 +1,16 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { CheckCircle2, ImagePlus, Loader2, Palette, Trash2 } from "lucide-react";
-import type { Room } from "@/features/rooms/types";
+import {
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Palette,
+  Pipette,
+  Trash2,
+} from "lucide-react";
 import type { UpdateRoomValues } from "@/features/rooms/schemas/room-schema";
+import type { Room } from "@/features/rooms/types";
 import { validateLogoFile } from "@/features/rooms/utils/room-mapper";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
@@ -75,6 +82,8 @@ export const BrandCustomizer = ({
     }
   };
 
+  const isCustomActive = room.themePreset === "custom";
+
   return (
     <Card className="flex flex-col gap-gutter-md">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
@@ -82,30 +91,16 @@ export const BrandCustomizer = ({
           <Palette className="w-5 h-5 text-room-accent shrink-0" aria-hidden="true" />
           <div>
             <h2 className="font-headline text-lg font-semibold text-on-surface">
-              Personalización de Marca
+              Ambiente y Personalización de Sala
             </h2>
             <p className="text-xs text-on-surface-variant">
-              Elige un tema con un clic, define tu color propio o sube el logo de
-              tu lugar.
+              Cambia el tema visual y el fondo ambiental en vivo para tu panel y
+              todos los invitados conectados.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-gutter-sm">
-          <label className="inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-xs font-semibold text-on-surface cursor-pointer hover:bg-surface-container transition-colors">
-            <input
-              type="color"
-              aria-label="Color de acento personalizado"
-              value={sanitizeHexColor(customHex, room.accentColor)}
-              onChange={(e) => setCustomHex(e.target.value.toUpperCase())}
-              onBlur={(e) => handleColorCommit(e.target.value)}
-              className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
-            />
-            <span className="font-mono tabular-nums">
-              {sanitizeHexColor(customHex, room.accentColor)}
-            </span>
-          </label>
-
+        <div className="flex items-center gap-gutter-xs shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -115,7 +110,7 @@ export const BrandCustomizer = ({
           />
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             disabled={isUploadingLogo}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -124,7 +119,7 @@ export const BrandCustomizer = ({
             ) : (
               <ImagePlus className="w-4 h-4 text-room-accent" aria-hidden="true" />
             )}
-            <span>{room.logoUrl ? "Cambiar Logo" : "Cargar Logo"}</span>
+            <span>{room.logoUrl ? "Cambiar logo" : "Logo (opcional)"}</span>
           </Button>
 
           {room.logoUrl ? (
@@ -150,13 +145,10 @@ export const BrandCustomizer = ({
       <div
         role="group"
         aria-label="Selector de Temas"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-sm"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-gutter-sm"
       >
         {ROOM_THEME_PRESETS.map((preset) => {
-          const isActive =
-            room.themePreset === preset.id ||
-            (room.themePreset === "custom" &&
-              room.accentColor.toUpperCase() === preset.accent.toUpperCase());
+          const isActive = room.themePreset === preset.id;
 
           return (
             <button
@@ -166,7 +158,7 @@ export const BrandCustomizer = ({
               disabled={isSaving}
               onClick={() => handleSelectPreset(preset)}
               className={cn(
-                "text-left bg-surface-container-low rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-surface-container transition-all duration-120 cursor-pointer",
+                "text-left bg-surface-container-low rounded-md p-3.5 flex items-center justify-between gap-gutter-sm hover:bg-surface-container transition-all duration-120 cursor-pointer",
                 isActive
                   ? "border-2 border-room-accent"
                   : "border border-outline-variant"
@@ -204,6 +196,49 @@ export const BrandCustomizer = ({
             </button>
           );
         })}
+
+        {/* 5.ª tarjeta integrada: Color personalizado libre */}
+        <label
+          className={cn(
+            "text-left bg-surface-container-low rounded-md p-3.5 flex items-center justify-between gap-gutter-sm hover:bg-surface-container transition-all duration-120 cursor-pointer",
+            isCustomActive
+              ? "border-2 border-room-accent"
+              : "border border-outline-variant"
+          )}
+        >
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <div className="relative w-6 h-6 rounded-full overflow-hidden border border-outline shrink-0 flex items-center justify-center">
+              <input
+                type="color"
+                aria-label="Elegir color personalizado"
+                value={sanitizeHexColor(customHex, room.accentColor)}
+                onChange={(e) => setCustomHex(e.target.value.toUpperCase())}
+                onBlur={(e) => handleColorCommit(e.target.value)}
+                className="absolute inset-0 w-10 h-10 -translate-x-2 -translate-y-2 cursor-pointer border-0 bg-transparent"
+              />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-sm font-semibold text-on-surface truncate">
+                Color libre
+              </span>
+              <span className="font-mono text-xs text-on-surface-variant tabular-nums truncate">
+                {sanitizeHexColor(customHex, room.accentColor)}
+              </span>
+            </div>
+          </div>
+
+          {isCustomActive ? (
+            <CheckCircle2
+              className="w-5 h-5 text-room-accent shrink-0"
+              aria-hidden="true"
+            />
+          ) : (
+            <Pipette
+              className="w-4 h-4 text-on-surface-variant shrink-0"
+              aria-hidden="true"
+            />
+          )}
+        </label>
       </div>
     </Card>
   );

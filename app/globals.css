@@ -2,9 +2,12 @@
 
 :root {
   --room-accent: #10B981;
-  --room-accent-secondary: #10B981;
+  --room-accent-secondary: #059669;
   --room-on-accent: #002113;
   --room-accent-soft: rgba(16, 185, 129, 0.16);
+  --room-canvas-bg: #080B0E;
+  --room-surface-bg: #12171E;
+  --room-ambient-gradient: none;
 }
 
 @theme inline {
@@ -81,6 +84,17 @@ body {
   color: #EDF1FB;
   font-family: var(--font-radio-canada-big), sans-serif;
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+.room-ambient-canvas {
+  background-color: var(--room-canvas-bg, #080B0E);
+  background-image: var(--room-ambient-gradient, none);
+  transition: background-color 220ms ease-out;
+}
+
+.room-ambient-canvas .bg-surface {
+  background-color: var(--room-surface-bg, #12171E);
+  transition: background-color 220ms ease-out, border-color 150ms ease-out;
 }
 
 input[type="range"].room-slider {

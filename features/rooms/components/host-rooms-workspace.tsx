@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   AudioLines,
+  Check,
+  Copy,
   Dumbbell,
   ExternalLink,
   PartyPopper,
@@ -53,6 +55,7 @@ export const HostRoomsWorkspace = ({
   );
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [qrRoomId, setQrRoomId] = useState<string | null>(null);
+  const [copiedPin, setCopiedPin] = useState(false);
 
   const activeRoom =
     rooms.find((item) => item.id === selectedRoomId) ?? rooms[0] ?? null;
@@ -62,6 +65,19 @@ export const HostRoomsWorkspace = ({
     activeRoom?.accentColor,
     activeRoom?.accentSecondary
   );
+
+  const handleCopyPin = async () => {
+    if (!activeRoom?.pinCode) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(activeRoom.pinCode);
+      setCopiedPin(true);
+      window.setTimeout(() => setCopiedPin(false), 2000);
+    } catch {
+      setCopiedPin(false);
+    }
+  };
 
   const handleDeleteActiveRoom = async () => {
     if (!activeRoom) {
@@ -78,7 +94,10 @@ export const HostRoomsWorkspace = ({
   };
 
   return (
-    <div style={themeStyle} className="min-h-screen bg-canvas-bg text-on-surface">
+    <div
+      style={themeStyle}
+      className="min-h-screen room-ambient-canvas text-on-surface"
+    >
       <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
         {/* 1. Header estilo consola Stitch */}
         <header className="bg-surface border border-outline-variant rounded-lg px-gutter-md sm:px-gutter-lg py-gutter-md flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
@@ -118,17 +137,32 @@ export const HostRoomsWorkspace = ({
 
           <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
             {activeRoom ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => setQrRoomId(activeRoom.id)}
-              >
-                <QrCode className="w-4 h-4" aria-hidden="true" />
-                <span>Mostrar QR</span>
-                <span className="font-mono text-xs tabular-nums opacity-90">
-                  • PIN {activeRoom.pinCode}
-                </span>
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setQrRoomId(activeRoom.id)}
+                >
+                  <QrCode className="w-4 h-4" aria-hidden="true" />
+                  <span>Mostrar QR</span>
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handleCopyPin}
+                  aria-label={`Copiar código PIN ${activeRoom.pinCode}`}
+                >
+                  {copiedPin ? (
+                    <Check className="w-4 h-4 text-room-accent" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4 text-room-accent" aria-hidden="true" />
+                  )}
+                  <span className="font-mono tabular-nums">
+                    {copiedPin ? "PIN copiado" : `PIN: ${activeRoom.pinCode}`}
+                  </span>
+                </Button>
+              </>
             ) : null}
 
             <Button
@@ -145,7 +179,10 @@ export const HostRoomsWorkspace = ({
         </header>
 
         {!host.spotifyConnected ? (
-          <Card tone="low" className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <Card
+            tone="low"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+          >
             <p className="text-sm text-on-surface-variant">
               Tu sesión está activa pero falta guardar el token de Spotify en el
               servidor para habilitar búsquedas y reproducción.

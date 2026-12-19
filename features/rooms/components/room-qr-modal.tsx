@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Check, Copy, ExternalLink, QrCode, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Room } from "@/features/rooms/types";
-import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 
 interface RoomQrModalProps {
@@ -14,7 +13,8 @@ interface RoomQrModalProps {
 }
 
 export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
-  const [copied, setCopied] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedPin, setCopiedPin] = useState(false);
 
   if (!room) {
     return null;
@@ -24,13 +24,23 @@ export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const shareUrl = `${origin}/r/${room.slug}`;
 
-  const handleCopy = async () => {
+  const handleCopyUrl = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
-      setCopied(false);
+      setCopiedUrl(false);
+    }
+  };
+
+  const handleCopyPin = async () => {
+    try {
+      await navigator.clipboard.writeText(room.pinCode);
+      setCopiedPin(true);
+      window.setTimeout(() => setCopiedPin(false), 2000);
+    } catch {
+      setCopiedPin(false);
     }
   };
 
@@ -77,24 +87,34 @@ export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
             />
           </div>
 
-          <div className="flex items-center gap-gutter-sm">
-            <Badge variant="mono" className="text-base px-4 py-2 tracking-[0.2em]">
-              PIN: {room.pinCode}
-            </Badge>
-          </div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={handleCopyPin}
+            className="px-4"
+          >
+            {copiedPin ? (
+              <Check className="w-4 h-4 text-room-accent" aria-hidden="true" />
+            ) : (
+              <Copy className="w-4 h-4 text-room-accent" aria-hidden="true" />
+            )}
+            <span className="font-mono text-base tracking-[0.2em] tabular-nums">
+              {copiedPin ? "PIN COPIADO" : `PIN: ${room.pinCode}`}
+            </span>
+          </Button>
         </div>
 
         <div className="rounded-md bg-surface-container-low border border-outline-variant p-2.5 flex items-center justify-between gap-2">
           <span className="font-mono text-xs text-on-surface-variant truncate">
             {shareUrl}
           </span>
-          <Button variant="secondary" size="sm" onClick={handleCopy}>
-            {copied ? (
+          <Button variant="secondary" size="sm" onClick={handleCopyUrl}>
+            {copiedUrl ? (
               <Check className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <Copy className="w-3.5 h-3.5 text-room-accent" aria-hidden="true" />
             )}
-            <span>{copied ? "Copiado" : "Copiar"}</span>
+            <span>{copiedUrl ? "Copiado" : "Copiar link"}</span>
           </Button>
         </div>
 
