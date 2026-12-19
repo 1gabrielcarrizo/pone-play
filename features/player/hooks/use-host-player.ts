@@ -15,8 +15,10 @@ import {
   hostMarkItemPlaying,
 } from "@/features/queue/services/host-queue-client";
 import type { QueueItem } from "@/features/queue/types";
+import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 
-const PLAYER_POLL_MS = 3_000;
+const PLAYER_POLL_MS = 5_000;
 const AUTO_ENQUEUE_WINDOW_MS = 22_000;
 const VOLUME_LOCK_MS = 4_500;
 
@@ -59,6 +61,13 @@ export const useHostPlayer = ({
   } | null>(null);
   const manualPauseUntilRef = useRef<number>(0);
   const autoAdvancingRef = useRef<boolean>(false);
+  const broadcastChannelRef = useRef<RealtimeChannel | null>(null);
+  const latestPlaybackRef = useRef<{
+    trackId: string;
+    progressMs: number;
+    durationMs: number;
+    isPlaying: boolean;
+  } | null>(null);
 
   const playerQuery = useQuery({
     queryKey: ["host-spotify-player", roomId],
@@ -125,6 +134,62 @@ export const useHostPlayer = ({
   useEffect(() => {
     syncFromPlayback(playback);
   }, [playback, syncFromPlayback]);
+
+  // Canal Realtime Broadcast para sincronizar barra de progreso y cuenta regresiva con la Vista TV
+  useEffect(() => {
+    if (!roomId) {
+      return;
+    }
+
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`room-playback-${roomId}`)
+      .on("broadcast", { event: "request_playback_sync" }, () => {
+        const snapshot = latestPlaybackRef.current;
+        if (!snapshot) return;
+        void channel.send({
+          type: "broadcast",
+          event: "playback_sync",
+          payload: { ...snapshot, sentAt: Date.now() },
+        });
+      })
+      .subscribe();
+
+    broadcastChannelRef.current = channel;
+
+    return () => {
+      broadcastChannelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [roomId]);
+
+  useEffect(() => {
+    const currentTrack = rawPlayback?.currentTrack;
+    if (!currentTrack || !rawPlayback) {
+      latestPlaybackRef.current = null;
+      return;
+    }
+
+    const payload = {
+      trackId: currentTrack.externalTrackId,
+      progressMs: rawPlayback.progressMs,
+      durationMs: rawPlayback.durationMs,
+      isPlaying: rawPlayback.isPlaying,
+    };
+    latestPlaybackRef.current = payload;
+
+    void broadcastChannelRef.current?.send({
+      type: "broadcast",
+      event: "playback_sync",
+      payload: { ...payload, sentAt: Date.now() },
+    });
+  }, [
+    rawPlayback?.currentTrack,
+    rawPlayback?.progressMs,
+    rawPlayback?.durationMs,
+    rawPlayback?.isPlaying,
+    rawPlayback,
+  ]);
 
   const runCommand = useCallback(
     async (action: () => Promise<void>, refreshAfterMs = 450) => {
@@ -398,6 +463,18 @@ export const useHostPlayer = ({
           };
         }
       );
+      if (latestPlaybackRef.current) {
+        const nextSnap = {
+          ...latestPlaybackRef.current,
+          progressMs: safePos,
+        };
+        latestPlaybackRef.current = nextSnap;
+        void broadcastChannelRef.current?.send({
+          type: "broadcast",
+          event: "playback_sync",
+          payload: { ...nextSnap, sentAt: Date.now() },
+        });
+      }
       return runCommand(() =>
         sendSpotifyPlayerCommand({
           action: "seek",

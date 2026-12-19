@@ -16,7 +16,9 @@ import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
 import { cn } from "@/shared/lib/cn";
 import { formatDurationMs } from "@/shared/lib/format";
 import {
-  ROOM_MODE_CHIPS,
+  ROOM_MODE_GENRES,
+  type GenreCategory,
+  type GenreSubcategory,
   type NormalizedTrack,
   type RoomMode,
 } from "@/shared/types/domain";
@@ -39,7 +41,8 @@ export const TrackSearchBox = ({
   isSubmitting,
 }: TrackSearchBoxProps) => {
   const [query, setQuery] = useState("");
-  const [activeChip, setActiveChip] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeSubcategory, setActiveSubcategory] = useState<string | null>(null);
   const [submittingTrackId, setSubmittingTrackId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -47,18 +50,32 @@ export const TrackSearchBox = ({
   } | null>(null);
 
   const { data: tracks = [], isFetching, isDebouncing, error } = useTrackSearch(query);
-  const chips = ROOM_MODE_CHIPS[roomMode];
+  const categories = ROOM_MODE_GENRES[roomMode];
   const showResults = query.trim().length >= 2;
 
-  const handleChipClick = (chip: string) => {
+  const handleCategoryClick = (category: GenreCategory) => {
     setFeedback(null);
-    if (activeChip === chip) {
-      setActiveChip(null);
+    if (activeCategory === category.label) {
+      setActiveCategory(null);
+      setActiveSubcategory(null);
       setQuery("");
       return;
     }
-    setActiveChip(chip);
-    setQuery(chip.split("/")[0]?.trim() ?? chip);
+    setActiveCategory(category.label);
+    setActiveSubcategory(null);
+    setQuery(category.query);
+  };
+
+  const handleSubcategoryClick = (sub: GenreSubcategory) => {
+    setFeedback(null);
+    if (activeSubcategory === sub.label) {
+      setActiveSubcategory(null);
+      const parent = categories.find((c) => c.label === activeCategory);
+      setQuery(parent?.query ?? "");
+      return;
+    }
+    setActiveSubcategory(sub.label);
+    setQuery(sub.query);
   };
 
   const handleRequest = async (track: NormalizedTrack) => {
@@ -71,7 +88,8 @@ export const TrackSearchBox = ({
         text: `"${track.title}" sumada a la cola.`,
       });
       setQuery("");
-      setActiveChip(null);
+      setActiveCategory(null);
+      setActiveSubcategory(null);
     } catch (err) {
       setFeedback({
         type: "error",
@@ -114,7 +132,8 @@ export const TrackSearchBox = ({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setActiveChip(null);
+                setActiveCategory(null);
+                setActiveSubcategory(null);
                 if (feedback) setFeedback(null);
               }}
               className="w-full min-h-12 rounded-md bg-surface border border-outline-variant pl-10 pr-10 py-3 text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-room-accent focus:ring-2 focus:ring-room-accent/25"
@@ -125,7 +144,8 @@ export const TrackSearchBox = ({
                 aria-label="Limpiar búsqueda"
                 onClick={() => {
                   setQuery("");
-                  setActiveChip(null);
+                  setActiveCategory(null);
+                  setActiveSubcategory(null);
                 }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer"
               >
@@ -134,11 +154,13 @@ export const TrackSearchBox = ({
             ) : null}
           </div>
 
-          {/* Chips rápidos con scroll horizontal */}
+          {/* Categorías y subcategorías rápidas con scroll horizontal */}
           <GenreChipsBar
-            chips={chips}
-            activeChip={activeChip}
-            onSelect={handleChipClick}
+            categories={categories}
+            activeCategoryLabel={activeCategory}
+            activeSubcategoryLabel={activeSubcategory}
+            onSelectCategory={handleCategoryClick}
+            onSelectSubcategory={handleSubcategoryClick}
           />
 
           {feedback ? (
@@ -167,7 +189,8 @@ export const TrackSearchBox = ({
                   type="button"
                   onClick={() => {
                     setQuery("");
-                    setActiveChip(null);
+                    setActiveCategory(null);
+                    setActiveSubcategory(null);
                   }}
                   className="text-[11px] font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer"
                 >

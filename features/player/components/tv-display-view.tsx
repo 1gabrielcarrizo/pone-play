@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AudioLines, Disc3, Flame, Music2, Smartphone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { useSmoothPlaybackProgress } from "@/features/player/hooks/use-smooth-playback-progress";
 import { useRoomQueue } from "@/features/queue/hooks/use-room-queue";
 import type { Room } from "@/features/rooms/types";
 import {
@@ -12,9 +13,16 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { Card } from "@/shared/components/ui/card";
 import { extractCoverPalette } from "@/shared/lib/cover-color";
-import { formatVoteCount } from "@/shared/lib/format";
+import { formatDurationMs, formatVoteCount } from "@/shared/lib/format";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
+
+interface TvPlaybackSync {
+  trackId: string;
+  progressMs: number;
+  durationMs: number;
+  isPlaying: boolean;
+}
 
 interface TvDisplayViewProps {
   initialRoom: Room;
@@ -26,7 +34,9 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
     primary: string;
     secondary: string;
   } | null>(null);
+  const [liveSync, setLiveSync] = useState<TvPlaybackSync | null>(null);
   const { data: queue } = useRoomQueue(room.id, null);
+  const noopSeek = useCallback(() => {}, []);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -49,13 +59,68 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
       )
       .subscribe();
 
+    const playbackChannel = supabase
+      .channel(`room-playback-${initialRoom.id}`)
+      .on("broadcast", { event: "playback_sync" }, ({ payload }) => {
+        const data = payload as Partial<TvPlaybackSync & { sentAt?: number }> | undefined;
+        if (!data?.trackId || typeof data.durationMs !== "number") {
+          return;
+        }
+        const latencyMs =
+          data.isPlaying && typeof data.sentAt === "number"
+            ? Math.max(0, Math.min(2000, Date.now() - data.sentAt))
+            : 0;
+        setLiveSync({
+          trackId: data.trackId,
+          progressMs: Math.min(
+            data.durationMs,
+            Math.max(0, (data.progressMs ?? 0) + latencyMs)
+          ),
+          durationMs: data.durationMs,
+          isPlaying: Boolean(data.isPlaying),
+        });
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void playbackChannel.send({
+            type: "broadcast",
+            event: "request_playback_sync",
+            payload: {},
+          });
+        }
+      });
+
     return () => {
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(playbackChannel);
     };
   }, [initialRoom.id]);
 
   const nowPlaying = queue?.nowPlaying ?? null;
   const coverUrl = nowPlaying?.coverUrl ?? null;
+
+  const isSyncedWithCurrent =
+    Boolean(nowPlaying && liveSync && liveSync.trackId === nowPlaying.externalTrackId);
+  const tvDurationMs = isSyncedWithCurrent
+    ? liveSync!.durationMs
+    : (nowPlaying?.durationMs ?? 0);
+  const tvServerProgressMs = isSyncedWithCurrent ? liveSync!.progressMs : 0;
+  const tvIsPlaying = isSyncedWithCurrent ? liveSync!.isPlaying : Boolean(nowPlaying);
+
+  const { displayProgressMs } = useSmoothPlaybackProgress({
+    trackId: nowPlaying?.externalTrackId ?? null,
+    serverProgressMs: tvServerProgressMs,
+    durationMs: tvDurationMs,
+    effectivePlaying: tvIsPlaying,
+    isPlayingFromServer: tvIsPlaying,
+    onCommitSeek: noopSeek,
+  });
+
+  const progressPercent =
+    tvDurationMs > 0
+      ? Math.min(100, Math.max(0, (displayProgressMs / tvDurationMs) * 100))
+      : 0;
+  const remainingMs = Math.max(0, tvDurationMs - displayProgressMs);
 
   // Extrae el color vibrante dominante de la portada de la canción actual
   useEffect(() => {
@@ -176,6 +241,30 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                   ? nowPlaying.artist
                   : "Las canciones más votadas suenan a continuación"}
               </p>
+
+              {nowPlaying && tvDurationMs > 0 ? (
+                <div className="mt-3 flex flex-col gap-1.5 w-full">
+                  <div
+                    role="progressbar"
+                    aria-label="Progreso de la canción actual"
+                    aria-valuenow={Math.round(progressPercent)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden"
+                  >
+                    <div
+                      className="h-full rounded-full bg-room-accent transition-[width] duration-200 ease-linear"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between font-mono text-sm xl:text-base font-semibold tabular-nums text-on-surface/85">
+                    <span>{formatDurationMs(displayProgressMs)}</span>
+                    <span className="text-room-accent">
+                      -{formatDurationMs(remainingMs)}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </Card>
 

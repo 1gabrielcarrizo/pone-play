@@ -8,7 +8,9 @@ import { Card } from "@/shared/components/ui/card";
 import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
 import { formatDurationMs } from "@/shared/lib/format";
 import {
-  ROOM_MODE_CHIPS,
+  ROOM_MODE_GENRES,
+  type GenreCategory,
+  type GenreSubcategory,
   type NormalizedTrack,
   type RoomMode,
 } from "@/shared/types/domain";
@@ -25,22 +27,36 @@ export const HostQuickSearch = ({
   onPlayTrackNow,
 }: HostQuickSearchProps) => {
   const [query, setQuery] = useState("");
-  const [activeChip, setActiveChip] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeSubcategory, setActiveSubcategory] = useState<string | null>(null);
   const [busyTrackId, setBusyTrackId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const { data: tracks = [], isFetching, isDebouncing } = useTrackSearch(query);
-  const chips = ROOM_MODE_CHIPS[roomMode];
+  const categories = ROOM_MODE_GENRES[roomMode];
   const showResults = query.trim().length >= 2;
 
-  const handleChipClick = (chip: string) => {
-    if (activeChip === chip) {
-      setActiveChip(null);
+  const handleCategoryClick = (category: GenreCategory) => {
+    if (activeCategory === category.label) {
+      setActiveCategory(null);
+      setActiveSubcategory(null);
       setQuery("");
       return;
     }
-    setActiveChip(chip);
-    setQuery(chip.split("/")[0]?.trim() ?? chip);
+    setActiveCategory(category.label);
+    setActiveSubcategory(null);
+    setQuery(category.query);
+  };
+
+  const handleSubcategoryClick = (sub: GenreSubcategory) => {
+    if (activeSubcategory === sub.label) {
+      setActiveSubcategory(null);
+      const parent = categories.find((c) => c.label === activeCategory);
+      setQuery(parent?.query ?? "");
+      return;
+    }
+    setActiveSubcategory(sub.label);
+    setQuery(sub.query);
   };
 
   const runTrackAction = async (
@@ -65,9 +81,6 @@ export const HostQuickSearch = ({
         <h2 className="font-headline text-base font-semibold text-on-surface">
           Búsqueda Rápida en Spotify
         </h2>
-        <span className="text-[11px] font-semibold text-room-accent">
-          Sin límite para anfitrión
-        </span>
       </div>
 
       <div className="relative">
@@ -82,7 +95,8 @@ export const HostQuickSearch = ({
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setActiveChip(null);
+            setActiveCategory(null);
+            setActiveSubcategory(null);
           }}
           className="w-full min-h-11 rounded-md bg-surface-container-low border border-outline-variant pl-10 pr-10 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-room-accent"
         />
@@ -92,7 +106,8 @@ export const HostQuickSearch = ({
             aria-label="Limpiar búsqueda"
             onClick={() => {
               setQuery("");
-              setActiveChip(null);
+              setActiveCategory(null);
+              setActiveSubcategory(null);
             }}
             className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full inline-flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
           >
@@ -102,9 +117,11 @@ export const HostQuickSearch = ({
       </div>
 
       <GenreChipsBar
-        chips={chips}
-        activeChip={activeChip}
-        onSelect={handleChipClick}
+        categories={categories}
+        activeCategoryLabel={activeCategory}
+        activeSubcategoryLabel={activeSubcategory}
+        onSelectCategory={handleCategoryClick}
+        onSelectSubcategory={handleSubcategoryClick}
         compact
       />
 
