@@ -43,9 +43,7 @@ export const GuestRoomLiveShell = ({
   const isOnline = useOnlineStatus();
 
   const guestId = useGuestStore((state) => state.guestId);
-  const guestName = useGuestStore((state) => state.guestName);
   const ensureGuestId = useGuestStore((state) => state.ensureGuestId);
-  const setGuestName = useGuestStore((state) => state.setGuestName);
 
   useEffect(() => {
     ensureGuestId();
@@ -221,11 +219,9 @@ export const GuestRoomLiveShell = ({
           isAcceptingRequests={room.isAcceptingRequests}
           isLimitReached={isLimitReached}
           existingTrackIds={existingTrackIds}
-          guestName={guestName}
-          onGuestNameChange={setGuestName}
           isSubmitting={submitRequest.isPending}
           onRequestTrack={async (track) => {
-            await submitRequest.mutateAsync({ track, guestName });
+            await submitRequest.mutateAsync({ track, guestName: "" });
           }}
         />
 

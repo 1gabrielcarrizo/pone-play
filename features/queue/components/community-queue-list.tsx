@@ -52,12 +52,15 @@ export const CommunityQueueList = ({
 
       {!isLoading && items.length === 0 ? (
         <Card tone="low" className="py-8 text-center flex flex-col items-center gap-2">
-          <Music2 className="w-7 h-7 text-on-surface-variant/70" aria-hidden="true" />
-          <p className="font-headline text-sm font-semibold text-on-surface">
-            La cola está vacía todavía
+          <span className="text-3xl leading-none" aria-hidden="true">
+            🌝
+          </span>
+          <p className="font-headline text-base font-semibold text-on-surface">
+            ¡La cola está vacía!
           </p>
           <p className="text-xs text-on-surface-variant max-w-xs">
-            ¡Sé el primero en pedir una canción en el buscador de arriba!
+            Busca tus canciones favoritas arriba y agrégalas a la cola para que
+            suenen en la sala.
           </p>
         </Card>
       ) : null}

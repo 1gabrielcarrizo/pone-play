@@ -5,6 +5,8 @@ export const SPOTIFY_OAUTH_SCOPES = [
   "user-modify-playback-state",
   "user-read-currently-playing",
   "user-read-playback-position",
+  "playlist-read-private",
+  "playlist-read-collaborative",
   "streaming",
 ].join(" ");
 

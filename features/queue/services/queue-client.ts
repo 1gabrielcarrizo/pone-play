@@ -168,19 +168,29 @@ export const searchTracksViaApi = async (
     return [];
   }
 
-  const response = await fetch(
-    `/api/music/search?q=${encodeURIComponent(trimmed)}&limit=8`,
-    { signal }
-  );
+  try {
+    const response = await fetch(
+      `/api/music/search?q=${encodeURIComponent(trimmed)}&limit=8`,
+      { signal }
+    );
 
-  const payload = (await response.json()) as {
-    tracks?: NormalizedTrack[];
-    error?: string;
-  };
+    const payload = (await response.json()) as {
+      tracks?: NormalizedTrack[];
+      error?: string;
+    };
 
-  if (!response.ok) {
-    throw new Error(payload.error ?? "No pudimos buscar canciones.");
+    if (!response.ok) {
+      throw new Error(payload.error ?? "No pudimos buscar canciones.");
+    }
+
+    return payload.tracks ?? [];
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
+      return [];
+    }
+    throw err;
   }
-
-  return payload.tracks ?? [];
 };

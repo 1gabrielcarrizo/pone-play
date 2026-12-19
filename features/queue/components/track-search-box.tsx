@@ -7,7 +7,6 @@ import {
   Music2,
   Plus,
   Search,
-  User,
   X,
 } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
@@ -26,8 +25,6 @@ interface TrackSearchBoxProps {
   isAcceptingRequests: boolean;
   isLimitReached: boolean;
   existingTrackIds: Set<string>;
-  guestName: string;
-  onGuestNameChange: (name: string) => void;
   onRequestTrack: (track: NormalizedTrack) => Promise<void>;
   isSubmitting: boolean;
 }
@@ -37,8 +34,6 @@ export const TrackSearchBox = ({
   isAcceptingRequests,
   isLimitReached,
   existingTrackIds,
-  guestName,
-  onGuestNameChange,
   onRequestTrack,
   isSubmitting,
 }: TrackSearchBoxProps) => {
@@ -91,29 +86,12 @@ export const TrackSearchBox = ({
 
   return (
     <section aria-labelledby="search-section-label" className="flex flex-col gap-gutter-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2
-          id="search-section-label"
-          className="font-headline text-base font-semibold text-on-surface"
-        >
-          Pedir canción en Spotify
-        </h2>
-        <div className="relative flex items-center max-w-[165px]">
-          <User
-            className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            aria-label="Tu nombre o apodo (opcional)"
-            placeholder="Tu nombre..."
-            maxLength={32}
-            value={guestName}
-            onChange={(e) => onGuestNameChange(e.target.value)}
-            className="w-full h-8 rounded-full bg-surface-container-low border border-outline-variant pl-7 pr-3 text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-room-accent"
-          />
-        </div>
-      </div>
+      <h2
+        id="search-section-label"
+        className="font-headline text-base font-semibold text-on-surface"
+      >
+        Pedir canción en Spotify
+      </h2>
 
       {!isAcceptingRequests ? (
         <Card tone="low" className="p-gutter-md text-xs text-on-surface-variant">

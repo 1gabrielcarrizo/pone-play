@@ -22,10 +22,11 @@ export const NowPlayingCard = ({ track }: NowPlayingCardProps) => {
           </div>
           <div className="min-w-0">
             <p className="font-headline text-sm font-semibold text-on-surface">
-              Esperando al anfitrión...
+              Nada sonando todavía
             </p>
             <p className="text-xs text-on-surface-variant">
-              Mientras tanto, busca y vota los próximos temas para armar la cola.
+              Cuando el anfitrión inicie la reproducción, verás aquí la canción
+              actual en vivo.
             </p>
           </div>
         </Card>
