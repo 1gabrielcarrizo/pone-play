@@ -5,10 +5,8 @@ import {
   Check,
   Clock,
   Flame,
-  History,
   Music2,
   Play,
-  RotateCcw,
   Shuffle,
   ThumbsUp,
   Trash2,
@@ -24,7 +22,6 @@ import { formatVoteCount } from "@/shared/lib/format";
 interface HostQueueModerationProps {
   queuedItems: QueueItem[];
   pendingApprovalItems: QueueItem[];
-  recentPlayedItems: QueueItem[];
   autoEnqueuedTrackId: string | null;
   isLoading: boolean;
   onToggleVote: (itemId: string) => void;
@@ -33,13 +30,11 @@ interface HostQueueModerationProps {
   onPlayNow: (item: QueueItem) => void;
   onApprove: (itemId: string) => void;
   onRemove: (itemId: string) => void;
-  onRequeue: (itemId: string) => void;
 }
 
 export const HostQueueModeration = ({
   queuedItems,
   pendingApprovalItems,
-  recentPlayedItems,
   autoEnqueuedTrackId,
   isLoading,
   onToggleVote,
@@ -48,7 +43,6 @@ export const HostQueueModeration = ({
   onPlayNow,
   onApprove,
   onRemove,
-  onRequeue,
 }: HostQueueModerationProps) => {
   const [confirmingClear, setConfirmingClear] = useState(false);
   const topWinningId = queuedItems[0]?.id ?? null;
@@ -305,40 +299,6 @@ export const HostQueueModeration = ({
           </ol>
         ) : null}
       </Card>
-
-      {/* Historial reciente / Reanudar */}
-      {recentPlayedItems.length > 0 ? (
-        <Card tone="low" className="flex flex-col gap-gutter-sm">
-          <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-on-surface-variant" aria-hidden="true" />
-            <h2 className="font-headline text-sm font-semibold text-on-surface">
-              Reproducidas recientemente
-            </h2>
-          </div>
-          <ul className="flex flex-col gap-1.5">
-            {recentPlayedItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-2 text-xs py-1 border-b border-outline-variant/60 last:border-0"
-              >
-                <span className="text-on-surface-variant truncate">
-                  <strong className="text-on-surface">{item.title}</strong> —{" "}
-                  {item.artist}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onRequeue(item.id)}
-                  aria-label={`Volver a poner ${item.title} en cola`}
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-room-accent" />
-                  <span>Repetir</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
     </div>
   );
 };

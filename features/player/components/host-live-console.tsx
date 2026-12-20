@@ -19,6 +19,7 @@ import { HostPlayerCard } from "@/features/player/components/host-player-card";
 import { HostPlaylistsPanel } from "@/features/player/components/host-playlists-panel";
 import { HostQuickSearch } from "@/features/player/components/host-quick-search";
 import { HostQueueModeration } from "@/features/player/components/host-queue-moderation";
+import { HostRecentPlayedCard } from "@/features/player/components/host-recent-played-card";
 import { useHostPlayer } from "@/features/player/hooks/use-host-player";
 import {
   roomQueueQueryKey,
@@ -175,15 +176,13 @@ export const HostLiveConsole = ({
                 <h1 className="font-headline text-base sm:text-xl font-semibold text-on-surface truncate">
                   {room.name}
                 </h1>
-                <Badge
-                  variant={room.isLive ? "accent" : "neutral"}
-                  withDot
-                  className="hidden sm:inline-flex shrink-0"
-                >
-                  {room.isLive ? "En Vivo" : "Pausada"}
-                </Badge>
+                <div className="hidden sm:block shrink-0">
+                  <Badge variant={room.isLive ? "accent" : "neutral"} withDot>
+                    {room.isLive ? "En Vivo" : "Pausada"}
+                  </Badge>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-on-surface-variant truncate">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-on-surface-variant min-w-0">
                 <span className="inline-flex sm:hidden items-center gap-1 text-room-accent font-semibold shrink-0">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -192,7 +191,7 @@ export const HostLiveConsole = ({
                   />
                   {room.isLive ? "En Vivo" : "Pausada"}
                 </span>
-                <span className="sm:hidden">•</span>
+                <span className="sm:hidden shrink-0">•</span>
                 <span className="truncate">
                   {room.mode === "gym" ? "Modo Gym" : "Modo Fiesta"}
                 </span>
@@ -243,11 +242,12 @@ export const HostLiveConsole = ({
           </div>
         </header>
 
-        {/* Grid 12 cols Desktop (5+7) | Orden móvil optimizado: Player → Búsqueda → Cola → Playlists */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        {/* Grid 12 cols Desktop (fila 1 max-content + fila 2 1fr = 0 espacio extra) | Orden móvil: Player → Búsqueda → Cola → Playlists → Recientes */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[max-content_1fr_auto] gap-gutter-lg items-start">
           <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1">
             <HostPlayerCard
               playback={player.playback}
+              fallbackTrack={nowPlayingDb ?? recentQuery.data?.[0] ?? null}
               devices={player.devices}
               activeDeviceId={player.activeDeviceId}
               webSdkStatus={player.webSdkStatus}
@@ -327,7 +327,6 @@ export const HostLiveConsole = ({
             <HostQueueModeration
               queuedItems={queuedItems}
               pendingApprovalItems={pendingApprovalItems}
-              recentPlayedItems={recentQuery.data ?? []}
               autoEnqueuedTrackId={player.autoEnqueuedTrackId}
               isLoading={isQueueLoading}
               onToggleVote={(itemId) => {
@@ -394,13 +393,10 @@ export const HostLiveConsole = ({
                 });
                 void hostRemoveQueueItem(itemId).finally(refreshQueue);
               }}
-              onRequeue={(itemId) => {
-                void hostRequeueTrack(itemId).then(refreshQueue);
-              }}
             />
           </div>
 
-          <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2">
+          <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2 lg:row-span-2">
             <HostPlaylistsPanel
               roomId={room.id}
               onImportTracks={async (tracks) => {
@@ -434,6 +430,15 @@ export const HostLiveConsole = ({
                   });
                 }
                 return insertedItems.length;
+              }}
+            />
+          </div>
+
+          <div className="order-4 lg:col-span-7 lg:col-start-6 lg:row-start-3">
+            <HostRecentPlayedCard
+              items={recentQuery.data ?? []}
+              onRequeue={(itemId) => {
+                void hostRequeueTrack(itemId).then(refreshQueue);
               }}
             />
           </div>

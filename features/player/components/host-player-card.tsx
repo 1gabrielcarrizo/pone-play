@@ -18,6 +18,7 @@ import {
   type WebSdkStatus,
 } from "@/features/player/hooks/use-spotify-web-sdk";
 import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
+import type { QueueItem } from "@/features/queue/types";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { useLocalPreference } from "@/shared/hooks/use-local-preference";
@@ -25,6 +26,7 @@ import { formatDurationMs } from "@/shared/lib/format";
 
 interface HostPlayerCardProps {
   playback: PlaybackState | null;
+  fallbackTrack: QueueItem | null;
   devices: PlaybackDevice[];
   activeDeviceId?: string;
   webSdkStatus: WebSdkStatus;
@@ -40,6 +42,7 @@ interface HostPlayerCardProps {
 
 export const HostPlayerCard = ({
   playback,
+  fallbackTrack,
   devices,
   activeDeviceId,
   webSdkStatus,
@@ -62,9 +65,9 @@ export const HostPlayerCard = ({
   const volumeTimerRef = useRef<number | null>(null);
   const volumeResetRef = useRef<number | null>(null);
 
-  const track = playback?.currentTrack ?? null;
+  const track = playback?.currentTrack ?? fallbackTrack ?? null;
   const trackId = track?.externalTrackId ?? null;
-  const durationMs = playback?.durationMs ?? 0;
+  const durationMs = playback?.durationMs || fallbackTrack?.durationMs || 0;
   const serverProgressMs = playback?.progressMs ?? 0;
   const isPlayingFromServer = Boolean(playback?.isPlaying);
   const effectiveVolume =
