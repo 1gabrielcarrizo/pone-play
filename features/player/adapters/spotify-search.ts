@@ -34,7 +34,7 @@ const pickTrackCover = (images?: SpotifyImage[]): string | null => {
 
 export const searchSpotifyTracks = async (
   rawQuery: string,
-  limit = 8
+  limit = 10
 ): Promise<NormalizedTrack[]> => {
   const query = rawQuery.trim();
   if (query.length < 2) {
@@ -42,7 +42,8 @@ export const searchSpotifyTracks = async (
   }
 
   const token = await getSpotifyAppAccessToken();
-  const safeLimit = Math.min(15, Math.max(1, Math.round(limit)));
+  // Spotify 2026 Personal Tier permite hasta 10 resultados por página en /v1/search
+  const safeLimit = Math.min(10, Math.max(1, Math.round(limit)));
   const url = new URL("https://api.spotify.com/v1/search");
   url.searchParams.set("q", query);
   url.searchParams.set("type", "track");

@@ -8,13 +8,13 @@ const searchQuerySchema = z.object({
     .trim()
     .min(2, "Escribe al menos 2 caracteres para buscar.")
     .max(100, "La búsqueda es demasiado larga."),
-  limit: z.coerce.number().int().min(1).max(15).default(8),
+  limit: z.coerce.number().int().min(1).max(10).default(10),
 });
 
 export async function GET(request: NextRequest) {
   const parsed = searchQuerySchema.safeParse({
     q: request.nextUrl.searchParams.get("q") ?? "",
-    limit: request.nextUrl.searchParams.get("limit") ?? 8,
+    limit: request.nextUrl.searchParams.get("limit") ?? 10,
   });
 
   if (!parsed.success) {

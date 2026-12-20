@@ -170,7 +170,7 @@ export const searchTracksViaApi = async (
 
   try {
     const response = await fetch(
-      `/api/music/search?q=${encodeURIComponent(trimmed)}&limit=12`,
+      `/api/music/search?q=${encodeURIComponent(trimmed)}&limit=10`,
       { signal }
     );
 

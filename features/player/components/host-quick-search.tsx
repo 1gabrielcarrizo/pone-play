@@ -46,7 +46,12 @@ export const HostQuickSearch = ({
   const [busyTrackId, setBusyTrackId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const { data: tracks = [], isFetching, isDebouncing } = useTrackSearch(query);
+  const {
+    data: tracks = [],
+    isFetching,
+    isDebouncing,
+    error,
+  } = useTrackSearch(query);
   const categories = ROOM_MODE_GENRES[roomMode];
   const showResults = query.trim().length >= 2;
   const mergedResults = useMemo(
@@ -171,6 +176,14 @@ export const HostQuickSearch = ({
               Ocultar
             </button>
           </div>
+
+          {error ? (
+            <p role="alert" className="text-xs text-error py-1">
+              {error instanceof Error
+                ? error.message
+                : "Error al buscar canciones en Spotify."}
+            </p>
+          ) : null}
 
           <ul className="flex flex-col gap-1.5 max-h-72 overflow-y-auto pr-1">
             {mergedResults.map(({ track, queuedMatch }) => {
