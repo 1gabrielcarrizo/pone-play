@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Loader2,
   Music2,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import type { QueueItem } from "@/features/queue/types";
+import { mergeQueueAndSpotifyResults } from "@/features/queue/utils/search-queue-match";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
@@ -30,7 +31,7 @@ interface TrackSearchBoxProps {
   isAcceptingRequests: boolean;
   isLimitReached: boolean;
   nowPlayingExternalId: string | null;
-  queuedByExternalId: Map<string, QueueItem>;
+  queuedItems: QueueItem[];
   pendingTrackIds: Set<string>;
   onRequestTrack: (track: NormalizedTrack) => Promise<void>;
   onToggleVote: (queueItemId: string) => void;
@@ -42,7 +43,7 @@ export const TrackSearchBox = ({
   isAcceptingRequests,
   isLimitReached,
   nowPlayingExternalId,
-  queuedByExternalId,
+  queuedItems,
   pendingTrackIds,
   onRequestTrack,
   onToggleVote,
@@ -60,6 +61,13 @@ export const TrackSearchBox = ({
   const { data: tracks = [], isFetching, isDebouncing, error } = useTrackSearch(query);
   const categories = ROOM_MODE_GENRES[roomMode];
   const showResults = query.trim().length >= 2;
+  const mergedResults = useMemo(
+    () =>
+      showResults
+        ? mergeQueueAndSpotifyResults(query, queuedItems, tracks)
+        : [],
+    [showResults, query, queuedItems, tracks]
+  );
 
   const handleCategoryClick = (category: GenreCategory) => {
     setFeedback(null);
@@ -191,8 +199,10 @@ export const TrackSearchBox = ({
               <div className="flex items-center justify-between px-2 py-1">
                 <span className="text-[11px] font-semibold text-on-surface-variant">
                   {isFetching || isDebouncing
-                    ? "Buscando en Spotify..."
-                    : `${tracks.length} resultados`}
+                    ? mergedResults.length > 0
+                      ? `${mergedResults.length} en cola • buscando más...`
+                      : "Buscando en Spotify..."
+                    : `${mergedResults.length} resultados`}
                 </span>
                 <button
                   type="button"
@@ -215,27 +225,27 @@ export const TrackSearchBox = ({
                 </p>
               ) : null}
 
-              {!isFetching && !isDebouncing && !error && tracks.length === 0 ? (
+              {!isFetching && !isDebouncing && !error && mergedResults.length === 0 ? (
                 <p className="text-xs text-on-surface-variant px-2 py-3 text-center">
                   No encontramos canciones para &ldquo;{query.trim()}&rdquo;.
                 </p>
               ) : null}
 
-              <ul className="flex flex-col gap-1.5">
-                {tracks.map((track) => {
+              <ul className="flex flex-col gap-1.5 max-h-80 overflow-y-auto pr-0.5">
+                {mergedResults.map(({ track, queuedMatch }) => {
                   const isNowPlaying =
                     nowPlayingExternalId === track.externalTrackId;
-                  const queuedMatch = queuedByExternalId.get(
-                    track.externalTrackId
-                  );
                   const isPending = pendingTrackIds.has(track.externalTrackId);
                   const isThisSubmitting =
                     isSubmitting && submittingTrackId === track.externalTrackId;
 
                   return (
                     <li
-                      key={track.externalTrackId}
-                      className="rounded-md bg-surface-container-low border border-outline-variant p-2 flex items-center justify-between gap-2.5"
+                      key={queuedMatch ? `q-${queuedMatch.id}` : track.externalTrackId}
+                      className={cn(
+                        "rounded-md bg-surface-container-low border p-2 flex items-center justify-between gap-2.5",
+                        queuedMatch ? "border-room-accent/40" : "border-outline-variant"
+                      )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-11 h-11 rounded-sm overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
@@ -251,9 +261,16 @@ export const TrackSearchBox = ({
                           )}
                         </div>
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-semibold text-on-surface truncate">
-                            {track.title}
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-sm font-semibold text-on-surface truncate">
+                              {track.title}
+                            </span>
+                            {queuedMatch ? (
+                              <span className="shrink-0 text-[10px] font-semibold text-room-accent bg-room-accent-soft px-1.5 py-0.5 rounded">
+                                En cola
+                              </span>
+                            ) : null}
+                          </div>
                           <span className="text-xs text-on-surface-variant truncate">
                             {track.artist} •{" "}
                             <span className="font-mono tabular-nums">

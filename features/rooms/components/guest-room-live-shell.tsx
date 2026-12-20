@@ -129,12 +129,6 @@ export const GuestRoomLiveShell = ({
     return inQueued + pendingOwnItems.length;
   }, [guestId, queuedItems, pendingOwnItems.length]);
 
-  const queuedByExternalId = useMemo(() => {
-    const map = new Map<string, (typeof queuedItems)[number]>();
-    queuedItems.forEach((item) => map.set(item.externalTrackId, item));
-    return map;
-  }, [queuedItems]);
-
   const pendingTrackIds = useMemo(
     () => new Set(pendingApprovalItems.map((item) => item.externalTrackId)),
     [pendingApprovalItems]
@@ -295,7 +289,7 @@ export const GuestRoomLiveShell = ({
             isAcceptingRequests={room.isAcceptingRequests}
             isLimitReached={isLimitReached}
             nowPlayingExternalId={nowPlaying?.externalTrackId ?? null}
-            queuedByExternalId={queuedByExternalId}
+            queuedItems={queuedItems}
             pendingTrackIds={pendingTrackIds}
             isSubmitting={submitRequest.isPending}
             onRequestTrack={async (track) => {

@@ -34,6 +34,7 @@ interface UseHostPlayerOptions {
   roomId: string;
   roomName: string;
   nowPlayingDb: QueueItem | null;
+  fallbackTrack: QueueItem | null;
   queuedItems: QueueItem[];
 }
 
@@ -41,6 +42,7 @@ export const useHostPlayer = ({
   roomId,
   roomName,
   nowPlayingDb,
+  fallbackTrack,
   queuedItems,
 }: UseHostPlayerOptions) => {
   const queryClient = useQueryClient();
@@ -407,10 +409,25 @@ export const useHostPlayer = ({
       return;
     }
 
-    // If stopped at 0ms or nothing loaded and there's a queued song, start the #1 queued song!
-    const isStoppedAtStart =
-      !rawPlayback?.currentTrack || rawPlayback.progressMs <= 1000;
-    if (isStoppedAtStart && nextQueuedTrack) {
+    // Si Spotify no tiene pista cargada pero el reproductor muestra la última canción, reproducir ESA canción
+    if (!rawPlayback?.currentTrack) {
+      if (fallbackTrack?.trackUri) {
+        await playQueueItemNow(fallbackTrack);
+        return;
+      }
+      if (nextQueuedTrack) {
+        await playQueueItemNow(nextQueuedTrack);
+        return;
+      }
+    }
+
+    // Si la pista anterior quedó detenida en 0s y ya no hay reproducción activa, pasar a la siguiente en cola
+    if (
+      rawPlayback?.currentTrack &&
+      rawPlayback.progressMs <= 1000 &&
+      nextQueuedTrack &&
+      rawPlayback.currentTrack.externalTrackId !== fallbackTrack?.externalTrackId
+    ) {
       await playQueueItemNow(nextQueuedTrack);
       return;
     }

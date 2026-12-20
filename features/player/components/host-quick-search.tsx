@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Loader2,
   Music2,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import type { QueueItem } from "@/features/queue/types";
+import { mergeQueueAndSpotifyResults } from "@/features/queue/utils/search-queue-match";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
@@ -29,7 +30,7 @@ import {
 interface HostQuickSearchProps {
   roomMode: RoomMode;
   nowPlayingExternalId: string | null;
-  queuedByExternalId: Map<string, QueueItem>;
+  queuedItems: QueueItem[];
   onAddTrack: (track: NormalizedTrack) => Promise<void>;
   onPlayTrackNow: (track: NormalizedTrack) => Promise<void>;
   onPlayQueuedItemNow: (item: QueueItem) => void;
@@ -39,7 +40,7 @@ interface HostQuickSearchProps {
 export const HostQuickSearch = ({
   roomMode,
   nowPlayingExternalId,
-  queuedByExternalId,
+  queuedItems,
   onAddTrack,
   onPlayTrackNow,
   onPlayQueuedItemNow,
@@ -54,6 +55,13 @@ export const HostQuickSearch = ({
   const { data: tracks = [], isFetching, isDebouncing } = useTrackSearch(query);
   const categories = ROOM_MODE_GENRES[roomMode];
   const showResults = query.trim().length >= 2;
+  const mergedResults = useMemo(
+    () =>
+      showResults
+        ? mergeQueueAndSpotifyResults(query, queuedItems, tracks)
+        : [],
+    [showResults, query, queuedItems, tracks]
+  );
 
   const handleCategoryClick = (category: GenreCategory) => {
     if (activeCategory === category.label) {
@@ -156,8 +164,10 @@ export const HostQuickSearch = ({
           <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
             <span>
               {isFetching || isDebouncing
-                ? "Buscando en Spotify..."
-                : `${tracks.length} resultados`}
+                ? mergedResults.length > 0
+                  ? `${mergedResults.length} en cola • buscando más en Spotify...`
+                  : "Buscando en Spotify..."
+                : `${mergedResults.length} resultados`}
             </span>
             <button
               type="button"
@@ -169,16 +179,18 @@ export const HostQuickSearch = ({
           </div>
 
           <ul className="flex flex-col gap-1.5 max-h-72 overflow-y-auto pr-1">
-            {tracks.map((track) => {
+            {mergedResults.map(({ track, queuedMatch }) => {
               const isBusy = busyTrackId === track.externalTrackId;
               const isNowPlaying =
                 nowPlayingExternalId === track.externalTrackId;
-              const queuedMatch = queuedByExternalId.get(track.externalTrackId);
 
               return (
                 <li
-                  key={track.externalTrackId}
-                  className="rounded-md bg-surface-container-low border border-outline-variant p-2 flex items-center justify-between gap-2"
+                  key={queuedMatch ? `q-${queuedMatch.id}` : track.externalTrackId}
+                  className={cn(
+                    "rounded-md bg-surface-container-low border p-2 flex items-center justify-between gap-2",
+                    queuedMatch ? "border-room-accent/40" : "border-outline-variant"
+                  )}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
@@ -194,9 +206,16 @@ export const HostQuickSearch = ({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-on-surface truncate">
-                        {track.title}
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-sm font-semibold text-on-surface truncate">
+                          {track.title}
+                        </p>
+                        {queuedMatch ? (
+                          <span className="shrink-0 text-[10px] font-semibold text-room-accent bg-room-accent-soft px-1.5 py-0.5 rounded">
+                            En cola
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="text-xs text-on-surface-variant truncate">
                         {track.artist} •{" "}
                         <span className="font-mono tabular-nums">

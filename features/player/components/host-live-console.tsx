@@ -84,12 +84,7 @@ export const HostLiveConsole = ({
     [queue?.pendingApproval]
   );
   const nowPlayingDb = queue?.nowPlaying ?? null;
-
-  const queuedByExternalId = useMemo(() => {
-    const map = new Map<string, (typeof queuedItems)[number]>();
-    queuedItems.forEach((item) => map.set(item.externalTrackId, item));
-    return map;
-  }, [queuedItems]);
+  const fallbackTrack = nowPlayingDb ?? recentQuery.data?.[0] ?? null;
 
   const existingTrackIds = useMemo(() => {
     const ids = new Set<string>();
@@ -103,6 +98,7 @@ export const HostLiveConsole = ({
     roomId: room.id,
     roomName: room.name,
     nowPlayingDb,
+    fallbackTrack,
     queuedItems,
   });
 
@@ -247,7 +243,7 @@ export const HostLiveConsole = ({
           <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1">
             <HostPlayerCard
               playback={player.playback}
-              fallbackTrack={nowPlayingDb ?? recentQuery.data?.[0] ?? null}
+              fallbackTrack={fallbackTrack}
               devices={player.devices}
               activeDeviceId={player.activeDeviceId}
               webSdkStatus={player.webSdkStatus}
@@ -266,7 +262,7 @@ export const HostLiveConsole = ({
             <HostQuickSearch
               roomMode={room.mode}
               nowPlayingExternalId={nowPlayingDb?.externalTrackId ?? null}
-              queuedByExternalId={queuedByExternalId}
+              queuedItems={queuedItems}
               onToggleVote={(itemId) => {
                 toggleVote.mutate(itemId);
               }}
