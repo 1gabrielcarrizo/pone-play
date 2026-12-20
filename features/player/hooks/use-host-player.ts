@@ -2,14 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHostAutoQueue } from "@/features/player/hooks/use-host-auto-queue";
+import { useHostPlaybackBroadcast } from "@/features/player/hooks/use-host-playback-broadcast";
 import {
   HOST_VOLUME_STORAGE_KEY,
   useSpotifyWebSdk,
 } from "@/features/player/hooks/use-spotify-web-sdk";
-import {
-  readStoredNumber,
-  writeStoredPreference,
-} from "@/shared/hooks/use-local-preference";
 import {
   fetchSpotifyPlayerState,
   sendSpotifyPlayerCommand,
@@ -17,17 +15,14 @@ import {
 } from "@/features/player/services/spotify-player-client";
 import { usePlayerStore } from "@/features/player/stores/player-store";
 import type { PlaybackDevice } from "@/features/player/types";
-import {
-  hostAddTrackToQueue,
-  hostMarkCurrentPlayed,
-  hostMarkItemPlaying,
-} from "@/features/queue/services/host-queue-client";
+import { hostMarkItemPlaying } from "@/features/queue/services/host-queue-client";
 import type { QueueItem } from "@/features/queue/types";
-import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import {
+  readStoredNumber,
+  writeStoredPreference,
+} from "@/shared/hooks/use-local-preference";
 
 const PLAYER_POLL_MS = 5_000;
-const AUTO_ENQUEUE_WINDOW_MS = 22_000;
 const VOLUME_LOCK_MS = 4_500;
 
 interface UseHostPlayerOptions {
@@ -48,13 +43,12 @@ export const useHostPlayer = ({
   const queryClient = useQueryClient();
   const syncFromPlayback = usePlayerStore((state) => state.syncFromPlayback);
   const [commandError, setCommandError] = useState<string | null>(null);
-  const [autoEnqueuedTrackId, setAutoEnqueuedTrackId] = useState<string | null>(
-    null
-  );
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(
     undefined
   );
   const [lockedVolume, setLockedVolume] = useState<number | null>(null);
+  const volumeUnlockTimerRef = useRef<number | null>(null);
+  const resetAutoEnqueueRef = useRef<() => void>(() => {});
 
   const {
     webDeviceId,
@@ -67,26 +61,6 @@ export const useHostPlayer = ({
     resumeWebPlayer,
   } = useSpotifyWebSdk(roomName);
 
-  // Refs for stable continuous playback & volume lock timer
-  const enqueuedForSourceTrackRef = useRef<string | null>(null);
-  const lastSyncedExternalIdRef = useRef<string | null>(null);
-  const volumeUnlockTimerRef = useRef<number | null>(null);
-  const lastPlayingSnapshotRef = useRef<{
-    externalTrackId: string;
-    isPlaying: boolean;
-    progressMs: number;
-    durationMs: number;
-  } | null>(null);
-  const manualPauseUntilRef = useRef<number>(0);
-  const autoAdvancingRef = useRef<boolean>(false);
-  const broadcastChannelRef = useRef<RealtimeChannel | null>(null);
-  const latestPlaybackRef = useRef<{
-    trackId: string;
-    progressMs: number;
-    durationMs: number;
-    isPlaying: boolean;
-  } | null>(null);
-
   const playerQuery = useQuery({
     queryKey: ["host-spotify-player", roomId],
     queryFn: fetchSpotifyPlayerState,
@@ -96,11 +70,8 @@ export const useHostPlayer = ({
 
   const rawPlayback = playerQuery.data?.playback ?? null;
 
-  // Apply locked volume cleanly so intermediate polls NEVER cause a bounce-back
   const playback = useMemo(() => {
-    if (!rawPlayback) {
-      return null;
-    }
+    if (!rawPlayback) return null;
     if (lockedVolume !== null) {
       return { ...rawPlayback, volumePercent: lockedVolume };
     }
@@ -109,15 +80,9 @@ export const useHostPlayer = ({
 
   const devices: PlaybackDevice[] = useMemo(() => {
     const apiDevices = playerQuery.data?.devices ?? [];
-    if (!webDeviceId) {
+    if (!webDeviceId || apiDevices.some((d) => d.id === webDeviceId)) {
       return apiDevices;
     }
-
-    const alreadyListed = apiDevices.some((d) => d.id === webDeviceId);
-    if (alreadyListed) {
-      return apiDevices;
-    }
-
     return [
       {
         id: webDeviceId,
@@ -129,7 +94,12 @@ export const useHostPlayer = ({
       },
       ...apiDevices,
     ];
-  }, [playerQuery.data?.devices, webDeviceId, rawPlayback?.activeDevice, lockedVolume]);
+  }, [
+    playerQuery.data?.devices,
+    webDeviceId,
+    rawPlayback?.activeDevice,
+    lockedVolume,
+  ]);
 
   const activeDeviceId =
     selectedDeviceId ??
@@ -139,7 +109,6 @@ export const useHostPlayer = ({
 
   const isUsingWebPlayer = Boolean(webDeviceId && activeDeviceId === webDeviceId);
 
-  // Pick next distinct queued track (never pick the track currently playing while DB updates!)
   const nextQueuedTrack = useMemo(() => {
     const currentExtId = rawPlayback?.currentTrack?.externalTrackId;
     return (
@@ -154,61 +123,10 @@ export const useHostPlayer = ({
     syncFromPlayback(playback);
   }, [playback, syncFromPlayback]);
 
-  // Canal Realtime Broadcast para sincronizar barra de progreso y cuenta regresiva con la Vista TV
-  useEffect(() => {
-    if (!roomId) {
-      return;
-    }
-
-    const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`room-playback-${roomId}`)
-      .on("broadcast", { event: "request_playback_sync" }, () => {
-        const snapshot = latestPlaybackRef.current;
-        if (!snapshot) return;
-        void channel.send({
-          type: "broadcast",
-          event: "playback_sync",
-          payload: { ...snapshot, sentAt: Date.now() },
-        });
-      })
-      .subscribe();
-
-    broadcastChannelRef.current = channel;
-
-    return () => {
-      broadcastChannelRef.current = null;
-      void supabase.removeChannel(channel);
-    };
-  }, [roomId]);
-
-  useEffect(() => {
-    const currentTrack = rawPlayback?.currentTrack;
-    if (!currentTrack || !rawPlayback) {
-      latestPlaybackRef.current = null;
-      return;
-    }
-
-    const payload = {
-      trackId: currentTrack.externalTrackId,
-      progressMs: rawPlayback.progressMs,
-      durationMs: rawPlayback.durationMs,
-      isPlaying: rawPlayback.isPlaying,
-    };
-    latestPlaybackRef.current = payload;
-
-    void broadcastChannelRef.current?.send({
-      type: "broadcast",
-      event: "playback_sync",
-      payload: { ...payload, sentAt: Date.now() },
-    });
-  }, [
-    rawPlayback?.currentTrack,
-    rawPlayback?.progressMs,
-    rawPlayback?.durationMs,
-    rawPlayback?.isPlaying,
-    rawPlayback,
-  ]);
+  const { broadcastPatch, notifyPlaybackCleared } = useHostPlaybackBroadcast(
+    roomId,
+    rawPlayback
+  );
 
   const runCommand = useCallback(
     async (action: () => Promise<void>, refreshAfterMs = 450) => {
@@ -216,7 +134,6 @@ export const useHostPlayer = ({
       if (isUsingWebPlayer) {
         await activateWebAudio();
       }
-
       try {
         await action();
         window.setTimeout(() => {
@@ -242,9 +159,7 @@ export const useHostPlayer = ({
         return;
       }
 
-      // Reset enqueue guard so the newly started track can enqueue its successor
-      enqueuedForSourceTrackRef.current = null;
-      setAutoEnqueuedTrackId(null);
+      resetAutoEnqueueRef.current();
 
       await runCommand(async () => {
         await hostMarkItemPlaying(roomId, item.id);
@@ -260,134 +175,21 @@ export const useHostPlayer = ({
     [roomId, activeDeviceId, queryClient, runCommand]
   );
 
-  // 1) Sync currently playing Spotify track into room DB so Guests & TV stay live
+  const { autoEnqueuedTrackId, resetAutoEnqueue, markManualPause } =
+    useHostAutoQueue({
+      roomId,
+      rawPlayback,
+      nowPlayingDb,
+      queuedItems,
+      nextQueuedTrack,
+      activeDeviceId,
+      onPlayQueueItemNow: playQueueItemNow,
+      onPlaybackCleared: notifyPlaybackCleared,
+    });
+
   useEffect(() => {
-    const currentTrack = rawPlayback?.currentTrack;
-    if (!currentTrack || !rawPlayback?.isPlaying) {
-      return;
-    }
-
-    if (nowPlayingDb?.externalTrackId === currentTrack.externalTrackId) {
-      lastSyncedExternalIdRef.current = currentTrack.externalTrackId;
-      return;
-    }
-
-    if (lastSyncedExternalIdRef.current === currentTrack.externalTrackId) {
-      return;
-    }
-    lastSyncedExternalIdRef.current = currentTrack.externalTrackId;
-
-    const matchingQueued = queuedItems.find(
-      (item) => item.externalTrackId === currentTrack.externalTrackId
-    );
-
-    const syncDb = async () => {
-      try {
-        if (matchingQueued) {
-          await hostMarkItemPlaying(roomId, matchingQueued.id);
-        } else {
-          await hostAddTrackToQueue(roomId, currentTrack, "playing");
-        }
-        void queryClient.invalidateQueries({ queryKey: ["room-queue", roomId] });
-      } catch {
-        // Non-blocking sync; retries on next track change
-      }
-    };
-
-    void syncDb();
-  }, [
-    rawPlayback?.currentTrack,
-    rawPlayback?.isPlaying,
-    nowPlayingDb?.externalTrackId,
-    queuedItems,
-    roomId,
-    queryClient,
-  ]);
-
-  // 2) Auto-enqueue next winning track 22s before track end (supports native Crossfade 0s–12s)
-  useEffect(() => {
-    const currentTrack = rawPlayback?.currentTrack;
-    if (!rawPlayback?.isPlaying || !currentTrack || !nextQueuedTrack?.trackUri) {
-      return;
-    }
-
-    const remainingMs = rawPlayback.durationMs - rawPlayback.progressMs;
-    if (remainingMs > AUTO_ENQUEUE_WINDOW_MS || remainingMs <= 0) {
-      return;
-    }
-
-    if (enqueuedForSourceTrackRef.current === currentTrack.externalTrackId) {
-      return;
-    }
-    enqueuedForSourceTrackRef.current = currentTrack.externalTrackId;
-
-    void sendSpotifyPlayerCommand({
-      action: "enqueue",
-      trackUri: nextQueuedTrack.trackUri,
-      deviceId: activeDeviceId,
-    })
-      .then(() => {
-        setAutoEnqueuedTrackId(nextQueuedTrack.id);
-      })
-      .catch(() => {
-        enqueuedForSourceTrackRef.current = null;
-      });
-  }, [
-    rawPlayback?.isPlaying,
-    rawPlayback?.currentTrack,
-    rawPlayback?.durationMs,
-    rawPlayback?.progressMs,
-    nextQueuedTrack,
-    activeDeviceId,
-  ]);
-
-  // 3) Safety-net auto-advance: if Spotify stops at progress=0 after a track finishes,
-  // automatically start the next track in our queue so playback NEVER stalls or loops!
-  useEffect(() => {
-    const prev = lastPlayingSnapshotRef.current;
-    const currentTrack = rawPlayback?.currentTrack;
-
-    if (rawPlayback && currentTrack) {
-      const wasRecentlyPlaying = Boolean(prev?.isPlaying);
-      const justStoppedAtStart =
-        !rawPlayback.isPlaying &&
-        rawPlayback.progressMs <= 1500 &&
-        Date.now() > manualPauseUntilRef.current;
-
-      if (wasRecentlyPlaying && justStoppedAtStart && !autoAdvancingRef.current) {
-        if (nextQueuedTrack) {
-          autoAdvancingRef.current = true;
-          const nextToPlay = nextQueuedTrack;
-          window.setTimeout(() => {
-            void playQueueItemNow(nextToPlay).finally(() => {
-              window.setTimeout(() => {
-                autoAdvancingRef.current = false;
-              }, 2500);
-            });
-          }, 0);
-        } else {
-          // Terminó la última canción y la cola está vacía: limpiar "Sonando ahora"
-          void hostMarkCurrentPlayed(roomId).then(() => {
-            void queryClient.invalidateQueries({
-              queryKey: ["room-queue", roomId],
-            });
-            void broadcastChannelRef.current?.send({
-              type: "broadcast",
-              event: "playback_cleared",
-              payload: {},
-            });
-          });
-        }
-      }
-
-      lastPlayingSnapshotRef.current = {
-        externalTrackId: currentTrack.externalTrackId,
-        isPlaying: rawPlayback.isPlaying,
-        progressMs: rawPlayback.progressMs,
-        durationMs: rawPlayback.durationMs,
-      };
-    }
-  }, [rawPlayback, nextQueuedTrack, playQueueItemNow, roomId, queryClient]);
+    resetAutoEnqueueRef.current = resetAutoEnqueue;
+  }, [resetAutoEnqueue]);
 
   const playNextWinningTrack = async () => {
     if (nextQueuedTrack) {
@@ -401,21 +203,10 @@ export const useHostPlayer = ({
 
   const togglePlayPause = async () => {
     if (rawPlayback?.isPlaying) {
-      manualPauseUntilRef.current = Date.now() + 8_000;
-      if (latestPlaybackRef.current) {
-        const pausedSnap = { ...latestPlaybackRef.current, isPlaying: false };
-        latestPlaybackRef.current = pausedSnap;
-        void broadcastChannelRef.current?.send({
-          type: "broadcast",
-          event: "playback_sync",
-          payload: { ...pausedSnap, sentAt: Date.now() },
-        });
-      }
+      markManualPause();
+      broadcastPatch({ isPlaying: false });
       await runCommand(async () => {
-        if (isUsingWebPlayer) {
-          const handled = await pauseWebPlayer();
-          if (handled) return;
-        }
+        if (isUsingWebPlayer && (await pauseWebPlayer())) return;
         await sendSpotifyPlayerCommand({
           action: "pause",
           deviceId: activeDeviceId,
@@ -424,7 +215,6 @@ export const useHostPlayer = ({
       return;
     }
 
-    // Si Spotify no tiene pista cargada pero el reproductor muestra la última canción, reproducir ESA canción
     if (!rawPlayback?.currentTrack) {
       if (fallbackTrack?.trackUri) {
         await playQueueItemNow(fallbackTrack);
@@ -436,7 +226,6 @@ export const useHostPlayer = ({
       }
     }
 
-    // Si la pista anterior quedó detenida en 0s y ya no hay reproducción activa, pasar a la siguiente en cola
     if (
       rawPlayback?.currentTrack &&
       rawPlayback.progressMs <= 1000 &&
@@ -448,10 +237,7 @@ export const useHostPlayer = ({
     }
 
     await runCommand(async () => {
-      if (isUsingWebPlayer) {
-        const handled = await resumeWebPlayer();
-        if (handled) return;
-      }
+      if (isUsingWebPlayer && (await resumeWebPlayer())) return;
       await sendSpotifyPlayerCommand({
         action: "play",
         deviceId: activeDeviceId,
@@ -471,16 +257,12 @@ export const useHostPlayer = ({
       setLockedVolume(null);
     }, VOLUME_LOCK_MS);
 
-    // Patch query cache immediately so the slider never snaps back
     queryClient.setQueryData<SpotifyPlayerResponse>(
       ["host-spotify-player", roomId],
-      (prev) => {
-        if (!prev?.playback) return prev;
-        return {
-          ...prev,
-          playback: { ...prev.playback, volumePercent: safeVol },
-        };
-      }
+      (prev) =>
+        prev?.playback
+          ? { ...prev, playback: { ...prev.playback, volumePercent: safeVol } }
+          : prev
     );
 
     if (isUsingWebPlayer) {
@@ -498,14 +280,25 @@ export const useHostPlayer = ({
     });
   };
 
-  const notifyPlaybackCleared = useCallback(() => {
-    latestPlaybackRef.current = null;
-    void broadcastChannelRef.current?.send({
-      type: "broadcast",
-      event: "playback_cleared",
-      payload: {},
+  const seekTo = (positionMs: number) => {
+    const safePos = Math.max(0, Math.round(positionMs));
+    queryClient.setQueryData<SpotifyPlayerResponse>(
+      ["host-spotify-player", roomId],
+      (prev) =>
+        prev?.playback
+          ? { ...prev, playback: { ...prev.playback, progressMs: safePos } }
+          : prev
+    );
+    broadcastPatch({ progressMs: safePos });
+    return runCommand(async () => {
+      if (isUsingWebPlayer && (await seekWebPlayer(safePos))) return;
+      await sendSpotifyPlayerCommand({
+        action: "seek",
+        positionMs: safePos,
+        deviceId: activeDeviceId,
+      });
     });
-  }, []);
+  };
 
   return {
     playback,
@@ -531,42 +324,7 @@ export const useHostPlayer = ({
       ),
     playNextWinningTrack,
     playQueueItemNow,
-    seekTo: (positionMs: number) => {
-      const safePos = Math.max(0, Math.round(positionMs));
-      queryClient.setQueryData<SpotifyPlayerResponse>(
-        ["host-spotify-player", roomId],
-        (prev) => {
-          if (!prev?.playback) return prev;
-          return {
-            ...prev,
-            playback: { ...prev.playback, progressMs: safePos },
-          };
-        }
-      );
-      if (latestPlaybackRef.current) {
-        const nextSnap = {
-          ...latestPlaybackRef.current,
-          progressMs: safePos,
-        };
-        latestPlaybackRef.current = nextSnap;
-        void broadcastChannelRef.current?.send({
-          type: "broadcast",
-          event: "playback_sync",
-          payload: { ...nextSnap, sentAt: Date.now() },
-        });
-      }
-      return runCommand(async () => {
-        if (isUsingWebPlayer) {
-          const handled = await seekWebPlayer(safePos);
-          if (handled) return;
-        }
-        await sendSpotifyPlayerCommand({
-          action: "seek",
-          positionMs: safePos,
-          deviceId: activeDeviceId,
-        });
-      });
-    },
+    seekTo,
     setVolume,
     transferDevice: (deviceId: string) => {
       setSelectedDeviceId(deviceId);

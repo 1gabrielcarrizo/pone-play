@@ -1,12 +1,13 @@
 "use client";
 
-import { Clock, Flame, Music2, ThumbsUp, Trash2 } from "lucide-react";
+import { Clock, Flame, Trash2 } from "lucide-react";
 import type { QueueItem } from "@/features/queue/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { TrackCover } from "@/shared/components/ui/track-cover";
+import { VoteButton } from "@/shared/components/ui/vote-button";
 import { cn } from "@/shared/lib/cn";
-import { formatVoteCount } from "@/shared/lib/format";
 
 interface CommunityQueueListProps {
   items: QueueItem[];
@@ -96,18 +97,12 @@ export const CommunityQueueList = ({
                     #{index + 1}
                   </span>
 
-                  <div className="w-12 h-12 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
-                    {item.coverUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.coverUrl}
-                        alt={`Portada de ${item.title}`}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <Music2 className="w-5 h-5 text-on-surface-variant" />
-                    )}
-                  </div>
+                  <TrackCover
+                    src={item.coverUrl}
+                    title={item.title}
+                    size="lg"
+                    className="bg-surface-container-low"
+                  />
 
                   <div className="flex flex-col min-w-0">
                     <span className="font-headline text-sm font-semibold text-on-surface truncate">
@@ -131,26 +126,14 @@ export const CommunityQueueList = ({
                   </div>
                 </div>
 
-                {/* Botón de voto grande en zona del pulgar (uso con una mano) */}
-                <button
-                  type="button"
+                <VoteButton
+                  size="md"
                   disabled={votingDisabled}
+                  hasVoted={item.hasVoted}
+                  voteCount={item.voteCount}
+                  trackTitle={item.title}
                   onClick={() => onToggleVote(item.id)}
-                  aria-pressed={item.hasVoted}
-                  aria-label={`Votar por ${item.title}`}
-                  className={cn(
-                    "shrink-0 min-h-11 min-w-[68px] px-3 rounded-md flex items-center justify-center gap-1.5 font-mono text-sm font-semibold tabular-nums transition-all duration-120 cursor-pointer active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed",
-                    item.hasVoted
-                      ? "bg-room-accent text-room-on-accent border border-transparent"
-                      : "bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container"
-                  )}
-                >
-                  <ThumbsUp
-                    className={cn("w-4 h-4", item.hasVoted && "fill-current")}
-                    aria-hidden="true"
-                  />
-                  <span>{formatVoteCount(item.voteCount)}</span>
-                </button>
+                />
               </li>
             );
           })}

@@ -1,14 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Loader2,
-  Music2,
-  Plus,
-  Search,
-  ThumbsUp,
-  X,
-} from "lucide-react";
+import { Loader2, Plus, Search, X } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import type { QueueItem } from "@/features/queue/types";
 import { mergeQueueAndSpotifyResults } from "@/features/queue/utils/search-queue-match";
@@ -16,8 +9,10 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { GenreChipsBar } from "@/shared/components/ui/genre-chips-bar";
+import { TrackCover } from "@/shared/components/ui/track-cover";
+import { VoteButton } from "@/shared/components/ui/vote-button";
 import { cn } from "@/shared/lib/cn";
-import { formatDurationMs, formatVoteCount } from "@/shared/lib/format";
+import { formatDurationMs } from "@/shared/lib/format";
 import {
   ROOM_MODE_GENRES,
   type GenreCategory,
@@ -248,18 +243,7 @@ export const TrackSearchBox = ({
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-11 h-11 rounded-sm overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
-                          {track.coverUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={track.coverUrl}
-                              alt={`Portada de ${track.title}`}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Music2 className="w-4 h-4 text-on-surface-variant" />
-                          )}
-                        </div>
+                        <TrackCover src={track.coverUrl} title={track.title} size="md" />
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="text-sm font-semibold text-on-surface truncate">
@@ -285,33 +269,12 @@ export const TrackSearchBox = ({
                           Sonando
                         </Badge>
                       ) : queuedMatch ? (
-                        <button
-                          type="button"
+                        <VoteButton
+                          hasVoted={queuedMatch.hasVoted}
+                          voteCount={queuedMatch.voteCount}
+                          trackTitle={track.title}
                           onClick={() => onToggleVote(queuedMatch.id)}
-                          aria-pressed={queuedMatch.hasVoted}
-                          aria-label={
-                            queuedMatch.hasVoted
-                              ? `Quitar voto a ${track.title}`
-                              : `Votar por ${track.title}`
-                          }
-                          className={cn(
-                            "shrink-0 min-h-10 min-w-[68px] px-3 rounded-pill border inline-flex items-center justify-center gap-1.5 font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
-                            queuedMatch.hasVoted
-                              ? "bg-room-accent text-room-on-accent border-room-accent"
-                              : "bg-surface text-on-surface border-outline-variant hover:border-room-accent/60"
-                          )}
-                        >
-                          <ThumbsUp
-                            className={cn(
-                              "w-3.5 h-3.5",
-                              queuedMatch.hasVoted
-                                ? "fill-current"
-                                : "text-room-accent"
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span>{formatVoteCount(queuedMatch.voteCount)}</span>
-                        </button>
+                        />
                       ) : isPending ? (
                         <Badge variant="neutral" className="shrink-0">
                           Pendiente

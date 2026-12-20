@@ -5,10 +5,8 @@ import {
   Check,
   Clock,
   Flame,
-  Music2,
   Play,
   Shuffle,
-  ThumbsUp,
   Trash2,
 } from "lucide-react";
 import type { QueueItem } from "@/features/queue/types";
@@ -16,8 +14,9 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { TrackCover } from "@/shared/components/ui/track-cover";
+import { VoteButton } from "@/shared/components/ui/vote-button";
 import { cn } from "@/shared/lib/cn";
-import { formatVoteCount } from "@/shared/lib/format";
 
 interface HostQueueModerationProps {
   queuedItems: QueueItem[];
@@ -220,18 +219,7 @@ export const HostQueueModeration = ({
                       #{index + 1}
                     </span>
 
-                    <div className="w-11 h-11 rounded-sm overflow-hidden bg-surface border border-outline-variant flex items-center justify-center shrink-0">
-                      {item.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.coverUrl}
-                          alt={`Portada de ${item.title}`}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Music2 className="w-4 h-4 text-on-surface-variant" />
-                      )}
-                    </div>
+                    <TrackCover src={item.coverUrl} title={item.title} size="md" />
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -251,31 +239,12 @@ export const HostQueueModeration = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
+                    <VoteButton
+                      hasVoted={item.hasVoted}
+                      voteCount={item.voteCount}
+                      trackTitle={item.title}
                       onClick={() => onToggleVote(item.id)}
-                      aria-pressed={item.hasVoted}
-                      aria-label={
-                        item.hasVoted
-                          ? `Quitar voto a ${item.title}`
-                          : `Votar por ${item.title}`
-                      }
-                      className={cn(
-                        "min-h-9 min-w-[60px] px-2.5 rounded-pill border inline-flex items-center justify-center gap-1.5 font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
-                        item.hasVoted
-                          ? "bg-room-accent text-room-on-accent border-room-accent"
-                          : "bg-surface text-on-surface border-outline-variant hover:border-room-accent/60"
-                      )}
-                    >
-                      <ThumbsUp
-                        className={cn(
-                          "w-3.5 h-3.5",
-                          item.hasVoted ? "fill-current" : "text-room-accent"
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span>{formatVoteCount(item.voteCount)}</span>
-                    </button>
+                    />
                     <Button
                       variant="primary"
                       size="sm"

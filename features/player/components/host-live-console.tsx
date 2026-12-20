@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   AudioLines,
@@ -21,26 +21,12 @@ import { HostQuickSearch } from "@/features/player/components/host-quick-search"
 import { HostQueueModeration } from "@/features/player/components/host-queue-moderation";
 import { HostRecentPlayedCard } from "@/features/player/components/host-recent-played-card";
 import { useHostPlayer } from "@/features/player/hooks/use-host-player";
+import { useHostQueueActions } from "@/features/player/hooks/use-host-queue-actions";
 import {
-  roomQueueQueryKey,
   useRoomQueue,
   useToggleVoteMutation,
 } from "@/features/queue/hooks/use-room-queue";
-import {
-  toggleTrackVoteClient,
-  type RoomQueueSnapshot,
-} from "@/features/queue/services/queue-client";
-import {
-  hostAddTrackToQueue,
-  hostApproveQueueItem,
-  hostClearQueue,
-  hostFetchRecentPlayed,
-  hostImportPlaylistToQueue,
-  hostRemoveQueueItem,
-  hostRequeueTrack,
-  hostShuffleQueue,
-} from "@/features/queue/services/host-queue-client";
-import { sortQueuedItems } from "@/features/queue/utils/queue-mapper";
+import { hostFetchRecentPlayed } from "@/features/queue/services/host-queue-client";
 import { RoomQrModal } from "@/features/rooms/components/room-qr-modal";
 import { updateRoomClient } from "@/features/rooms/services/rooms-client";
 import type { Room } from "@/features/rooms/types";
@@ -60,12 +46,10 @@ export const HostLiveConsole = ({
   host,
   initialRoom,
 }: HostLiveConsoleProps) => {
-  const queryClient = useQueryClient();
   const [room, setRoom] = useState<Room>(initialRoom);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
-  const clearQueuePromiseRef = useRef<Promise<void> | null>(null);
 
   const { data: queue, isLoading: isQueueLoading } = useRoomQueue(
     room.id,
@@ -102,12 +86,14 @@ export const HostLiveConsole = ({
     queuedItems,
   });
 
-  const refreshQueue = () => {
-    void queryClient.invalidateQueries({ queryKey: ["room-queue", room.id] });
-    void queryClient.invalidateQueries({
-      queryKey: ["host-recent-played", room.id],
-    });
-  };
+  const queueActions = useHostQueueActions({
+    roomId: room.id,
+    hostId: host.id,
+    existingTrackIds,
+    isCurrentlyPlaying: Boolean(player.playback?.isPlaying),
+    onPlayQueueItemNow: player.playQueueItemNow,
+    onPlaybackCleared: player.notifyPlaybackCleared,
+  });
 
   const handleCopyPin = async () => {
     try {
@@ -134,7 +120,7 @@ export const HostLiveConsole = ({
       className="min-h-screen room-ambient-canvas text-on-surface"
     >
       <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-lg">
-        {/* Header Desktop & Mobile (sin solapamientos en pantallas angostas) */}
+        {/* Header Desktop & Mobile */}
         <header className="bg-surface border border-outline-variant rounded-lg px-3 sm:px-gutter-lg py-2.5 sm:py-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm">
           <div className="flex items-center gap-2 sm:gap-gutter-sm min-w-0 flex-1">
             <Button
@@ -238,7 +224,7 @@ export const HostLiveConsole = ({
           </div>
         </header>
 
-        {/* Grid 12 cols Desktop (fila 1 max-content + fila 2 1fr = 0 espacio extra) | Orden móvil: Player → Búsqueda → Cola → Playlists → Recientes */}
+        {/* Grid 12 cols Desktop (fila 1 max-content + fila 2 1fr = 0 espacio extra) | Orden móvil */}
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[max-content_1fr_auto] gap-gutter-lg items-start">
           <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1">
             <HostPlayerCard
@@ -263,61 +249,10 @@ export const HostLiveConsole = ({
               roomMode={room.mode}
               nowPlayingExternalId={nowPlayingDb?.externalTrackId ?? null}
               queuedItems={queuedItems}
-              onToggleVote={(itemId) => {
-                toggleVote.mutate(itemId);
-              }}
-              onPlayQueuedItemNow={(item) => {
-                void player.playQueueItemNow(item);
-              }}
-              onAddTrack={async (track) => {
-                const key = roomQueueQueryKey(room.id, host.id);
-                if (clearQueuePromiseRef.current) {
-                  await clearQueuePromiseRef.current;
-                }
-                await queryClient.cancelQueries({
-                  queryKey: ["room-queue", room.id],
-                });
-                const inserted = await hostAddTrackToQueue(
-                  room.id,
-                  track,
-                  "queued"
-                );
-                // Suma el voto inicial del anfitrión para que suba arriba sobre playlists de 0 votos
-                const voteResult = await toggleTrackVoteClient({
-                  queueItemId: inserted.id,
-                  guestId: host.id,
-                }).catch(() => ({ voted: false, voteCount: inserted.voteCount }));
-
-                const prioritizedItem = {
-                  ...inserted,
-                  hasVoted: voteResult.voted,
-                  voteCount: voteResult.voteCount,
-                };
-
-                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                  const base = prev ?? {
-                    nowPlaying: null,
-                    queued: [],
-                    pendingApproval: [],
-                  };
-                  if (base.queued.some((i) => i.id === prioritizedItem.id)) {
-                    return base;
-                  }
-                  return {
-                    ...base,
-                    queued: sortQueuedItems([...base.queued, prioritizedItem]),
-                  };
-                });
-              }}
-              onPlayTrackNow={async (track) => {
-                const inserted = await hostAddTrackToQueue(
-                  room.id,
-                  track,
-                  "queued"
-                );
-                await player.playQueueItemNow(inserted);
-                refreshQueue();
-              }}
+              onToggleVote={(itemId) => toggleVote.mutate(itemId)}
+              onPlayQueuedItemNow={(item) => void player.playQueueItemNow(item)}
+              onAddTrack={queueActions.addSingleTrack}
+              onPlayTrackNow={queueActions.playSingleTrackNow}
             />
 
             <HostQueueModeration
@@ -325,117 +260,26 @@ export const HostLiveConsole = ({
               pendingApprovalItems={pendingApprovalItems}
               autoEnqueuedTrackId={player.autoEnqueuedTrackId}
               isLoading={isQueueLoading}
-              onToggleVote={(itemId) => {
-                toggleVote.mutate(itemId);
-              }}
-              onShuffleQueue={() => {
-                void hostShuffleQueue(room.id).then(refreshQueue);
-              }}
-              onClearQueue={() => {
-                const isCurrentlyPlaying = Boolean(player.playback?.isPlaying);
-                const includePlaying = !isCurrentlyPlaying;
-                const key = roomQueueQueryKey(room.id, host.id);
-                void queryClient.cancelQueries({
-                  queryKey: ["room-queue", room.id],
-                });
-                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    queued: [],
-                    nowPlaying: includePlaying ? null : prev.nowPlaying,
-                  };
-                });
-                if (includePlaying) {
-                  player.notifyPlaybackCleared();
-                }
-                clearQueuePromiseRef.current = hostClearQueue(
-                  room.id,
-                  includePlaying
-                ).finally(() => {
-                  clearQueuePromiseRef.current = null;
-                });
-              }}
-              onPlayNow={(item) => {
-                void player.playQueueItemNow(item);
-              }}
-              onApprove={(itemId) => {
-                const key = roomQueueQueryKey(room.id, host.id);
-                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                  if (!prev) return prev;
-                  const target = prev.pendingApproval.find((i) => i.id === itemId);
-                  if (!target) return prev;
-                  return {
-                    ...prev,
-                    pendingApproval: prev.pendingApproval.filter(
-                      (i) => i.id !== itemId
-                    ),
-                    queued: [...prev.queued, { ...target, status: "queued" }],
-                  };
-                });
-                void hostApproveQueueItem(itemId).finally(refreshQueue);
-              }}
-              onRemove={(itemId) => {
-                const key = roomQueueQueryKey(room.id, host.id);
-                queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                  if (!prev) return prev;
-                  return {
-                    ...prev,
-                    queued: prev.queued.filter((i) => i.id !== itemId),
-                    pendingApproval: prev.pendingApproval.filter(
-                      (i) => i.id !== itemId
-                    ),
-                  };
-                });
-                void hostRemoveQueueItem(itemId).finally(refreshQueue);
-              }}
+              onToggleVote={(itemId) => toggleVote.mutate(itemId)}
+              onShuffleQueue={queueActions.shuffleQueue}
+              onClearQueue={queueActions.clearQueue}
+              onPlayNow={(item) => void player.playQueueItemNow(item)}
+              onApprove={queueActions.approveItem}
+              onRemove={queueActions.removeItem}
             />
           </div>
 
           <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2 lg:row-span-2">
             <HostPlaylistsPanel
               roomId={room.id}
-              onImportTracks={async (tracks) => {
-                const key = roomQueueQueryKey(room.id, host.id);
-                if (clearQueuePromiseRef.current) {
-                  await clearQueuePromiseRef.current;
-                }
-                await queryClient.cancelQueries({
-                  queryKey: ["room-queue", room.id],
-                });
-                const insertedItems = await hostImportPlaylistToQueue(
-                  room.id,
-                  tracks,
-                  existingTrackIds
-                );
-                if (insertedItems.length > 0) {
-                  queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                    const base = prev ?? {
-                      nowPlaying: null,
-                      queued: [],
-                      pendingApproval: [],
-                    };
-                    const existingIds = new Set(base.queued.map((i) => i.id));
-                    const fresh = insertedItems.filter(
-                      (i) => !existingIds.has(i.id)
-                    );
-                    return {
-                      ...base,
-                      queued: sortQueuedItems([...base.queued, ...fresh]),
-                    };
-                  });
-                }
-                return insertedItems.length;
-              }}
+              onImportTracks={queueActions.importPlaylistTracks}
             />
           </div>
 
           <div className="order-4 lg:col-span-7 lg:col-start-6 lg:row-start-3">
             <HostRecentPlayedCard
               items={recentQuery.data ?? []}
-              onRequeue={(itemId) => {
-                void hostRequeueTrack(itemId).then(refreshQueue);
-              }}
+              onRequeue={queueActions.requeueItem}
             />
           </div>
         </div>
@@ -449,9 +293,7 @@ export const HostLiveConsole = ({
         onClose={() => setIsDrawerOpen(false)}
         onOpenQr={() => setIsQrOpen(true)}
         onCopyPin={handleCopyPin}
-        onSelectPreset={(preset) => {
-          void handleQuickPreset(preset);
-        }}
+        onSelectPreset={(preset) => void handleQuickPreset(preset)}
       />
 
       <RoomQrModal room={isQrOpen ? room : null} onClose={() => setIsQrOpen(false)} />
