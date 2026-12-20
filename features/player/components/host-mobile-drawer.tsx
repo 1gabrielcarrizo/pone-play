@@ -16,6 +16,7 @@ import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import type { HostProfile } from "@/features/auth/types";
 import type { Room } from "@/features/rooms/types";
 import { Button } from "@/shared/components/ui/button";
+import { useLockBodyScroll } from "@/shared/hooks/use-lock-body-scroll";
 import {
   ROOM_THEME_PRESETS,
   type RoomThemePreset,
@@ -42,6 +43,8 @@ export const HostMobileDrawer = ({
   onCopyPin,
   onSelectPreset,
 }: HostMobileDrawerProps) => {
+  useLockBodyScroll(isOpen);
+
   if (!isOpen) {
     return null;
   }

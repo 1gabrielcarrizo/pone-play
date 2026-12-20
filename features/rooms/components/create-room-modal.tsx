@@ -7,6 +7,7 @@ import {
   type CreateRoomInput,
 } from "@/features/rooms/schemas/room-schema";
 import { Button } from "@/shared/components/ui/button";
+import { useLockBodyScroll } from "@/shared/hooks/use-lock-body-scroll";
 import { cn } from "@/shared/lib/cn";
 import {
   ROOM_THEME_PRESETS,
@@ -31,6 +32,8 @@ export const CreateRoomModal = ({
   const [mode, setMode] = useState<RoomMode>("party");
   const [presetId, setPresetId] = useState<RoomThemePresetId>("verde");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useLockBodyScroll(isOpen);
 
   if (!isOpen) {
     return null;
@@ -79,9 +82,9 @@ export const CreateRoomModal = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-room-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-gutter-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-gutter-md overscroll-contain"
     >
-      <div className="w-full max-w-lg rounded-lg bg-surface border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div>
             <h2

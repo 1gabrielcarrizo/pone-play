@@ -137,14 +137,14 @@ export const HostLiveConsole = ({
       className="min-h-screen room-ambient-canvas text-on-surface"
     >
       <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-lg">
-        {/* Header Desktop & Mobile */}
-        <header className="bg-surface border border-outline-variant rounded-lg px-gutter-md sm:px-gutter-lg py-gutter-sm sm:py-gutter-md flex items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm min-w-0">
+        {/* Header Desktop & Mobile (sin solapamientos en pantallas angostas) */}
+        <header className="bg-surface border border-outline-variant rounded-lg px-3 sm:px-gutter-lg py-2.5 sm:py-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm">
+          <div className="flex items-center gap-2 sm:gap-gutter-sm min-w-0 flex-1">
             <Button
               variant="icon"
               onClick={() => setIsDrawerOpen(true)}
               aria-label="Abrir menú lateral"
-              className="lg:hidden"
+              className="lg:hidden shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </Button>
@@ -157,7 +157,7 @@ export const HostLiveConsole = ({
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </Link>
 
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-outline-variant bg-surface-container-low flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex w-11 h-11 rounded-md overflow-hidden border border-outline-variant bg-surface-container-low items-center justify-center shrink-0">
               {room.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -170,18 +170,33 @@ export const HostLiveConsole = ({
               )}
             </div>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
                 <h1 className="font-headline text-base sm:text-xl font-semibold text-on-surface truncate">
                   {room.name}
                 </h1>
-                <Badge variant={room.isLive ? "accent" : "neutral"} withDot>
+                <Badge
+                  variant={room.isLive ? "accent" : "neutral"}
+                  withDot
+                  className="hidden sm:inline-flex shrink-0"
+                >
                   {room.isLive ? "En Vivo" : "Pausada"}
                 </Badge>
               </div>
-              <p className="hidden sm:block text-xs text-on-surface-variant truncate">
-                Consola del Anfitrión • {room.mode === "gym" ? "Modo Gym" : "Modo Fiesta"}
-              </p>
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-on-surface-variant truncate">
+                <span className="inline-flex sm:hidden items-center gap-1 text-room-accent font-semibold shrink-0">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      room.isLive ? "bg-room-accent" : "bg-on-surface-variant"
+                    }`}
+                  />
+                  {room.isLive ? "En Vivo" : "Pausada"}
+                </span>
+                <span className="sm:hidden">•</span>
+                <span className="truncate">
+                  {room.mode === "gym" ? "Modo Gym" : "Modo Fiesta"}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -190,6 +205,8 @@ export const HostLiveConsole = ({
               variant="primary"
               size="md"
               onClick={() => setIsQrOpen(true)}
+              aria-label="Mostrar código QR de la sala"
+              className="px-3 sm:px-4"
             >
               <QrCode className="w-4 h-4" aria-hidden="true" />
               <span className="hidden sm:inline">Mostrar QR</span>
@@ -226,9 +243,9 @@ export const HostLiveConsole = ({
           </div>
         </header>
 
-        {/* Grid 12 columnas fiel a Stitch (5 Izquierda + 7 Derecha) */}
+        {/* Grid 12 cols Desktop (5+7) | Orden móvil optimizado: Player → Búsqueda → Cola → Playlists */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-          <div className="lg:col-span-5 flex flex-col gap-gutter-lg">
+          <div className="order-1 lg:col-span-5 lg:col-start-1 lg:row-start-1">
             <HostPlayerCard
               playback={player.playback}
               devices={player.devices}
@@ -244,45 +261,9 @@ export const HostLiveConsole = ({
               onVolumeChange={player.setVolume}
               onSelectDevice={player.transferDevice}
             />
-
-            <HostPlaylistsPanel
-              roomId={room.id}
-              onImportTracks={async (tracks) => {
-                const key = roomQueueQueryKey(room.id, host.id);
-                if (clearQueuePromiseRef.current) {
-                  await clearQueuePromiseRef.current;
-                }
-                await queryClient.cancelQueries({
-                  queryKey: ["room-queue", room.id],
-                });
-                const insertedItems = await hostImportPlaylistToQueue(
-                  room.id,
-                  tracks,
-                  existingTrackIds
-                );
-                if (insertedItems.length > 0) {
-                  queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
-                    const base = prev ?? {
-                      nowPlaying: null,
-                      queued: [],
-                      pendingApproval: [],
-                    };
-                    const existingIds = new Set(base.queued.map((i) => i.id));
-                    const fresh = insertedItems.filter(
-                      (i) => !existingIds.has(i.id)
-                    );
-                    return {
-                      ...base,
-                      queued: sortQueuedItems([...base.queued, ...fresh]),
-                    };
-                  });
-                }
-                return insertedItems.length;
-              }}
-            />
           </div>
 
-          <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
+          <div className="order-2 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2 flex flex-col gap-gutter-lg">
             <HostQuickSearch
               roomMode={room.mode}
               nowPlayingExternalId={nowPlayingDb?.externalTrackId ?? null}
@@ -416,6 +397,44 @@ export const HostLiveConsole = ({
               }}
               onRequeue={(itemId) => {
                 void hostRequeueTrack(itemId).then(refreshQueue);
+              }}
+            />
+          </div>
+
+          <div className="order-3 lg:col-span-5 lg:col-start-1 lg:row-start-2">
+            <HostPlaylistsPanel
+              roomId={room.id}
+              onImportTracks={async (tracks) => {
+                const key = roomQueueQueryKey(room.id, host.id);
+                if (clearQueuePromiseRef.current) {
+                  await clearQueuePromiseRef.current;
+                }
+                await queryClient.cancelQueries({
+                  queryKey: ["room-queue", room.id],
+                });
+                const insertedItems = await hostImportPlaylistToQueue(
+                  room.id,
+                  tracks,
+                  existingTrackIds
+                );
+                if (insertedItems.length > 0) {
+                  queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+                    const base = prev ?? {
+                      nowPlaying: null,
+                      queued: [],
+                      pendingApproval: [],
+                    };
+                    const existingIds = new Set(base.queued.map((i) => i.id));
+                    const fresh = insertedItems.filter(
+                      (i) => !existingIds.has(i.id)
+                    );
+                    return {
+                      ...base,
+                      queued: sortQueuedItems([...base.queued, ...fresh]),
+                    };
+                  });
+                }
+                return insertedItems.length;
               }}
             />
           </div>

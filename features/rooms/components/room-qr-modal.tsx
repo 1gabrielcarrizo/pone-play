@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, ExternalLink, QrCode, Tv, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Room } from "@/features/rooms/types";
 import { Button } from "@/shared/components/ui/button";
+import { useLockBodyScroll } from "@/shared/hooks/use-lock-body-scroll";
 
 interface RoomQrModalProps {
   room: Room | null;
@@ -15,6 +16,21 @@ interface RoomQrModalProps {
 export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedPin, setCopiedPin] = useState(false);
+
+  useLockBodyScroll(Boolean(room));
+
+  useEffect(() => {
+    if (!room) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [room, onClose]);
 
   if (!room) {
     return null;
@@ -49,9 +65,14 @@ export const RoomQrModal = ({ room, onClose }: RoomQrModalProps) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="qr-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-gutter-md"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-gutter-md overscroll-contain touch-none"
     >
-      <div className="w-full max-w-md rounded-lg bg-surface border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-auto rounded-lg bg-surface border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm min-w-0">
             <QrCode className="w-5 h-5 text-room-accent shrink-0" aria-hidden="true" />
