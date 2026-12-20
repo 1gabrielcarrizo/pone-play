@@ -12,7 +12,7 @@ import {
 } from "@/features/rooms/utils/room-mapper";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card } from "@/shared/components/ui/card";
-import { extractCoverPalette } from "@/shared/lib/cover-color";
+import { useCoverPalette } from "@/shared/hooks/use-cover-palette";
 import { formatDurationMs, formatVoteCount } from "@/shared/lib/format";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
@@ -23,10 +23,6 @@ interface TvDisplayViewProps {
 
 export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
   const [room, setRoom] = useState<Room>(initialRoom);
-  const [coverPalette, setCoverPalette] = useState<{
-    primary: string;
-    secondary: string;
-  } | null>(null);
   const { data: queue } = useRoomQueue(room.id, null);
 
   useEffect(() => {
@@ -66,18 +62,8 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
     progressPercent,
   } = useRoomPlaybackSync(room.id, nowPlaying);
 
-  // Extrae el color vibrante dominante de la portada de la canción actual
-  useEffect(() => {
-    let active = true;
-    void extractCoverPalette(coverUrl).then((palette) => {
-      if (active) {
-        setCoverPalette(palette);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [coverUrl]);
+  // Extrae el color vibrante dominante de la portada de la canción actual (sin destello entre temas)
+  const coverPalette = useCoverPalette(coverUrl, true);
 
   const activeAccent = coverPalette?.primary ?? room.accentColor;
   const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;

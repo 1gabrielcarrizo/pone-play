@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Clock,
@@ -13,6 +13,7 @@ import type { QueueItem } from "@/features/queue/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { ScrollTopPill } from "@/shared/components/ui/scroll-top-pill";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { TrackCover } from "@/shared/components/ui/track-cover";
 import { VoteButton } from "@/shared/components/ui/vote-button";
@@ -42,7 +43,13 @@ export const HostQueueModeration = ({
   onRemove,
 }: HostQueueModerationProps) => {
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const listRef = useRef<HTMLOListElement | null>(null);
   const topWinningId = queuedItems[0]?.id ?? null;
+
+  const handleScrollToTop = () => {
+    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => {
     if (!confirmingClear) {
@@ -193,69 +200,79 @@ export const HostQueueModeration = ({
         ) : null}
 
         {!isLoading && queuedItems.length > 0 ? (
-          <ol className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1 [overflow-anchor:none]">
-            {queuedItems.map((item, index) => {
-              const isTopWinner = item.id === topWinningId;
-              return (
-                <li
-                  key={item.id}
-                  className={cn(
-                    "rounded-md bg-surface-container-low border p-2.5 flex items-center justify-between gap-2.5",
-                    isTopWinner
-                      ? "border-room-accent/60"
-                      : "border-outline-variant"
-                  )}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={cn(
-                        "font-mono text-xs font-semibold tabular-nums w-6 text-center shrink-0",
-                        isTopWinner ? "text-room-accent" : "text-on-surface-variant"
-                      )}
-                    >
-                      #{index + 1}
-                    </span>
+          <div className="relative">
+            <ol
+              ref={listRef}
+              onScroll={(event) => {
+                setShowScrollTop(event.currentTarget.scrollTop > 120);
+              }}
+              className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1 [overflow-anchor:none]"
+            >
+              {queuedItems.map((item, index) => {
+                const isTopWinner = item.id === topWinningId;
+                return (
+                  <li
+                    key={item.id}
+                    className={cn(
+                      "rounded-md bg-surface-container-low border p-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2",
+                      isTopWinner
+                        ? "border-room-accent/60"
+                        : "border-outline-variant"
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={cn(
+                          "font-mono text-xs font-semibold tabular-nums w-6 text-center shrink-0",
+                          isTopWinner ? "text-room-accent" : "text-on-surface-variant"
+                        )}
+                      >
+                        #{index + 1}
+                      </span>
 
-                    <TrackCover src={item.coverUrl} title={item.title} size="md" />
+                      <TrackCover src={item.coverUrl} title={item.title} size="md" />
 
-                    <div className="min-w-0">
-                      <p className="font-headline text-sm font-semibold text-on-surface truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-xs text-on-surface-variant truncate">
-                        {item.artist}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-headline text-sm font-semibold text-on-surface truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-on-surface-variant truncate">
+                          {item.artist}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <VoteButton
-                      hasVoted={item.hasVoted}
-                      voteCount={item.voteCount}
-                      trackTitle={item.title}
-                      onClick={() => onToggleVote(item.id)}
-                    />
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => onPlayNow(item)}
-                      aria-label={`Reproducir de inmediato ${item.title}`}
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => onRemove(item.id)}
-                      aria-label={`Eliminar ${item.title} de la cola`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                    <div className="flex items-center justify-end gap-1.5 shrink-0">
+                      <VoteButton
+                        hasVoted={item.hasVoted}
+                        voteCount={item.voteCount}
+                        trackTitle={item.title}
+                        onClick={() => onToggleVote(item.id)}
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => onPlayNow(item)}
+                        aria-label={`Reproducir de inmediato ${item.title}`}
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => onRemove(item.id)}
+                        aria-label={`Eliminar ${item.title} de la cola`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <ScrollTopPill visible={showScrollTop} onClick={handleScrollToTop} />
+          </div>
         ) : null}
       </Card>
     </div>

@@ -36,9 +36,10 @@ export const useCoverPalette = (
     };
   }, [coverUrl, enabled]);
 
-  if (!enabled || !coverUrl || entry?.url !== coverUrl) {
+  // Conserva la paleta anterior mientras carga la nueva portada para evitar destellos del color por defecto
+  if (!enabled || !coverUrl) {
     return null;
   }
 
-  return entry.palette;
+  return entry?.palette ?? null;
 };
