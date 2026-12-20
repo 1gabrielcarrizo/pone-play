@@ -21,7 +21,6 @@ import { cn } from "@/shared/lib/cn";
 interface HostQueueModerationProps {
   queuedItems: QueueItem[];
   pendingApprovalItems: QueueItem[];
-  autoEnqueuedTrackId: string | null;
   isLoading: boolean;
   onToggleVote: (itemId: string) => void;
   onShuffleQueue: () => void;
@@ -34,7 +33,6 @@ interface HostQueueModerationProps {
 export const HostQueueModeration = ({
   queuedItems,
   pendingApprovalItems,
-  autoEnqueuedTrackId,
   isLoading,
   onToggleVote,
   onShuffleQueue,
@@ -197,7 +195,6 @@ export const HostQueueModeration = ({
         {!isLoading && queuedItems.length > 0 ? (
           <ol className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1 [overflow-anchor:none]">
             {queuedItems.map((item, index) => {
-              const isQueuedInSpotify = autoEnqueuedTrackId === item.id;
               const isTopWinner = item.id === topWinningId;
               return (
                 <li
@@ -222,16 +219,9 @@ export const HostQueueModeration = ({
                     <TrackCover src={item.coverUrl} title={item.title} size="md" />
 
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-headline text-sm font-semibold text-on-surface truncate">
-                          {item.title}
-                        </p>
-                        {isQueuedInSpotify ? (
-                          <Badge variant="accent" className="text-[10px] px-2 py-0.5">
-                            En Spotify
-                          </Badge>
-                        ) : null}
-                      </div>
+                      <p className="font-headline text-sm font-semibold text-on-surface truncate">
+                        {item.title}
+                      </p>
                       <p className="text-xs text-on-surface-variant truncate">
                         {item.artist}
                       </p>

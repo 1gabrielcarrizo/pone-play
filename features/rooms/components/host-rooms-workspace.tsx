@@ -34,6 +34,7 @@ import type { Room } from "@/features/rooms/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { SiteFooter } from "@/shared/components/ui/site-footer";
 import { cn } from "@/shared/lib/cn";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
 
@@ -98,9 +99,9 @@ export const HostRoomsWorkspace = ({
   return (
     <div
       style={themeStyle}
-      className="min-h-screen room-ambient-canvas text-on-surface"
+      className="min-h-screen room-ambient-canvas text-on-surface flex flex-col"
     >
-      <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+      <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg flex-1">
         {/* 1. Header estilo consola Stitch */}
         <header className="bg-surface border border-outline-variant rounded-lg px-gutter-md sm:px-gutter-lg py-gutter-md flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-md min-w-0">
@@ -340,6 +341,10 @@ export const HostRoomsWorkspace = ({
             </Button>
           </Card>
         )}
+
+        <div className="mt-auto pt-gutter-md">
+          <SiteFooter />
+        </div>
       </div>
 
       <CreateRoomModal

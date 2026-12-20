@@ -32,6 +32,7 @@ import { updateRoomClient } from "@/features/rooms/services/rooms-client";
 import type { Room } from "@/features/rooms/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
+import { SiteFooter } from "@/shared/components/ui/site-footer";
 import { useCoverPalette } from "@/shared/hooks/use-cover-palette";
 import {
   buildRoomThemeStyle,
@@ -132,9 +133,9 @@ export const HostLiveConsole = ({
   return (
     <div
       style={buildRoomThemeStyle(activeAccent, activeSecondary)}
-      className="min-h-screen room-ambient-canvas text-on-surface"
+      className="min-h-screen room-ambient-canvas text-on-surface flex flex-col"
     >
-      <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-lg">
+      <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-lg flex-1">
         {/* Header Desktop & Mobile */}
         <header className="bg-surface border border-outline-variant rounded-lg px-3 sm:px-gutter-lg py-2.5 sm:py-gutter-md flex items-center justify-between gap-2 sm:gap-gutter-sm">
           <div className="flex items-center gap-2 sm:gap-gutter-sm min-w-0 flex-1">
@@ -274,7 +275,6 @@ export const HostLiveConsole = ({
             <HostQueueModeration
               queuedItems={queuedItems}
               pendingApprovalItems={pendingApprovalItems}
-              autoEnqueuedTrackId={player.autoEnqueuedTrackId}
               isLoading={isQueueLoading}
               onToggleVote={(itemId) => toggleVote.mutate(itemId)}
               onShuffleQueue={queueActions.shuffleQueue}
@@ -298,6 +298,10 @@ export const HostLiveConsole = ({
               onRequeue={queueActions.requeueItem}
             />
           </div>
+        </div>
+
+        <div className="mt-auto pt-gutter-md">
+          <SiteFooter />
         </div>
       </div>
 

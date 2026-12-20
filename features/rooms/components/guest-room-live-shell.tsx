@@ -31,6 +31,7 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { SiteFooter } from "@/shared/components/ui/site-footer";
 import { useCoverPalette } from "@/shared/hooks/use-cover-palette";
 import { useOnlineStatus } from "@/shared/hooks/use-online-status";
 import { formatDistanceMeters } from "@/shared/lib/geo";
@@ -183,9 +184,9 @@ export const GuestRoomLiveShell = ({
   return (
     <div
       style={buildRoomThemeStyle(activeAccent, activeSecondary)}
-      className="min-h-screen room-ambient-canvas text-on-surface"
+      className="min-h-screen room-ambient-canvas text-on-surface flex flex-col"
     >
-      <div className="w-full max-w-md mx-auto px-gutter-md pb-gutter-xl pt-gutter-sm flex flex-col gap-gutter-md">
+      <div className="w-full max-w-md mx-auto px-gutter-md pb-gutter-lg pt-gutter-sm flex flex-col gap-gutter-md flex-1">
         {/* 1. Barra Superior Fija con Identidad + Cupo de Pedidos */}
         <header className="sticky top-2 z-30 rounded-lg bg-surface/92 backdrop-blur border border-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -332,6 +333,10 @@ export const GuestRoomLiveShell = ({
             cancelRequest.mutate(queueItemId);
           }}
         />
+
+        <div className="mt-auto pt-gutter-md">
+          <SiteFooter compact />
+        </div>
       </div>
     </div>
   );
