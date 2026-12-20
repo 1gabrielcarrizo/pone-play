@@ -50,6 +50,12 @@ export const useHostPlayer = ({
   const volumeUnlockTimerRef = useRef<number | null>(null);
   const resetAutoEnqueueRef = useRef<() => void>(() => {});
 
+  const handleWebStateTransition = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: ["host-spotify-player", roomId],
+    });
+  }, [queryClient, roomId]);
+
   const {
     webDeviceId,
     sdkStatus,
@@ -59,12 +65,13 @@ export const useHostPlayer = ({
     seekWebPlayer,
     pauseWebPlayer,
     resumeWebPlayer,
-  } = useSpotifyWebSdk(roomName);
+  } = useSpotifyWebSdk(roomName, handleWebStateTransition);
 
   const playerQuery = useQuery({
     queryKey: ["host-spotify-player", roomId],
     queryFn: fetchSpotifyPlayerState,
     refetchInterval: PLAYER_POLL_MS,
+    refetchIntervalInBackground: true,
     retry: 0,
   });
 
@@ -175,7 +182,7 @@ export const useHostPlayer = ({
     [roomId, activeDeviceId, queryClient, runCommand]
   );
 
-  const { autoEnqueuedTrackId, resetAutoEnqueue, markManualPause } =
+  const { autoEnqueuedTrackId, resetAutoEnqueue, markManualPause, markManualSeek } =
     useHostAutoQueue({
       roomId,
       rawPlayback,
@@ -282,6 +289,7 @@ export const useHostPlayer = ({
 
   const seekTo = (positionMs: number) => {
     const safePos = Math.max(0, Math.round(positionMs));
+    markManualSeek();
     queryClient.setQueryData<SpotifyPlayerResponse>(
       ["host-spotify-player", roomId],
       (prev) =>

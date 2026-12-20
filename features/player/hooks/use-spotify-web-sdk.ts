@@ -23,11 +23,21 @@ const fetchEphemeralPlaybackToken = async (): Promise<string | null> => {
   }
 };
 
-export const useSpotifyWebSdk = (roomName: string) => {
+export const useSpotifyWebSdk = (
+  roomName: string,
+  onWebStateTransition?: () => void
+) => {
   const [webDeviceId, setWebDeviceId] = useState<string | null>(null);
   const [sdkStatus, setSdkStatus] = useState<WebSdkStatus>("loading");
   const [sdkError, setSdkError] = useState<string | null>(null);
   const playerRef = useRef<SpotifyWebPlayerInstance | null>(null);
+  const onTransitionRef = useRef(onWebStateTransition);
+  const lastTrackIdRef = useRef<string | null>(null);
+  const wasPlayingRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    onTransitionRef.current = onWebStateTransition;
+  }, [onWebStateTransition]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -82,6 +92,24 @@ export const useSpotifyWebSdk = (roomName: string) => {
         setSdkError(
           "El reproductor integrado requiere una cuenta de Spotify Premium."
         );
+      });
+
+      // Detecta fin de pista o cambio de canción al instante incluso en pestañas en segundo plano
+      player.addListener("player_state_changed", (state) => {
+        if (isCancelled || !state) return;
+        const currentId = state.track_window?.current_track?.id ?? null;
+        const isPlayingNow = !state.paused;
+        const trackChanged =
+          Boolean(currentId) && currentId !== lastTrackIdRef.current;
+        const justFinished =
+          wasPlayingRef.current && state.paused && state.position === 0;
+
+        lastTrackIdRef.current = currentId;
+        wasPlayingRef.current = isPlayingNow;
+
+        if (trackChanged || justFinished) {
+          onTransitionRef.current?.();
+        }
       });
 
       playerRef.current = player;

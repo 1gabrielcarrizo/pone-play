@@ -12,6 +12,17 @@ export interface SpotifyWebPlayerErrorEvent {
   message: string;
 }
 
+export interface SpotifyWebPlayerState {
+  paused: boolean;
+  position: number;
+  duration: number;
+  track_window?: {
+    current_track?: {
+      id?: string | null;
+    } | null;
+  };
+}
+
 export interface SpotifyWebPlayerInstance {
   connect: () => Promise<boolean>;
   disconnect: () => void;
@@ -20,10 +31,16 @@ export interface SpotifyWebPlayerInstance {
   seek?: (positionMs: number) => Promise<void>;
   pause?: () => Promise<void>;
   resume?: () => Promise<void>;
-  addListener: (
-    event: string,
-    cb: (payload: SpotifyWebPlayerReadyEvent & SpotifyWebPlayerErrorEvent) => void
-  ) => void;
+  addListener: {
+    (
+      event: "player_state_changed",
+      cb: (state: SpotifyWebPlayerState | null) => void
+    ): void;
+    (
+      event: string,
+      cb: (payload: SpotifyWebPlayerReadyEvent & SpotifyWebPlayerErrorEvent) => void
+    ): void;
+  };
   removeListener: (event: string) => void;
 }
 

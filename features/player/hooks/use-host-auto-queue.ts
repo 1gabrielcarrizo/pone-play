@@ -48,6 +48,7 @@ export const useHostAutoQueue = ({
   const enqueuedForSourceTrackRef = useRef<string | null>(null);
   const lastSyncedExternalIdRef = useRef<string | null>(null);
   const manualPauseUntilRef = useRef<number>(0);
+  const manualSeekUntilRef = useRef<number>(0);
   const autoAdvancingRef = useRef<boolean>(false);
   const lastPlayingSnapshotRef = useRef<{
     externalTrackId: string;
@@ -63,6 +64,10 @@ export const useHostAutoQueue = ({
 
   const markManualPause = useCallback((durationMs = 8_000) => {
     manualPauseUntilRef.current = Date.now() + durationMs;
+  }, []);
+
+  const markManualSeek = useCallback((durationMs = 6_000) => {
+    manualSeekUntilRef.current = Date.now() + durationMs;
   }, []);
 
   // 1) Sincroniza la canción activa de Spotify hacia queue_items
@@ -144,7 +149,7 @@ export const useHostAutoQueue = ({
     activeDeviceId,
   ]);
 
-  // 3) Red de seguridad si Spotify frena en 0ms al terminar una pista
+  // 3) Red de seguridad si Spotify frena en 0ms o repite la misma canción al terminar
   useEffect(() => {
     const prev = lastPlayingSnapshotRef.current;
     const currentTrack = rawPlayback?.currentTrack;
@@ -153,13 +158,27 @@ export const useHostAutoQueue = ({
       return;
     }
 
+    const now = Date.now();
     const wasRecentlyPlaying = Boolean(prev?.isPlaying);
     const justStoppedAtStart =
       !rawPlayback.isPlaying &&
       rawPlayback.progressMs <= 1500 &&
-      Date.now() > manualPauseUntilRef.current;
+      now > manualPauseUntilRef.current;
 
-    if (wasRecentlyPlaying && justStoppedAtStart && !autoAdvancingRef.current) {
+    const justLoopedSameTrack =
+      Boolean(prev) &&
+      prev!.externalTrackId === currentTrack.externalTrackId &&
+      prev!.durationMs > 25_000 &&
+      prev!.progressMs >= prev!.durationMs - 18_000 &&
+      rawPlayback.isPlaying &&
+      rawPlayback.progressMs <= 6_000 &&
+      now > manualSeekUntilRef.current;
+
+    if (
+      wasRecentlyPlaying &&
+      (justStoppedAtStart || justLoopedSameTrack) &&
+      !autoAdvancingRef.current
+    ) {
       if (nextQueuedTrack) {
         autoAdvancingRef.current = true;
         const nextToPlay = nextQueuedTrack;
@@ -170,7 +189,7 @@ export const useHostAutoQueue = ({
             }, 2500);
           });
         }, 0);
-      } else {
+      } else if (justStoppedAtStart) {
         void hostMarkCurrentPlayed(roomId).then(() => {
           void queryClient.invalidateQueries({
             queryKey: ["room-queue", roomId],
@@ -199,5 +218,6 @@ export const useHostAutoQueue = ({
     autoEnqueuedTrackId,
     resetAutoEnqueue,
     markManualPause,
+    markManualSeek,
   };
 };
