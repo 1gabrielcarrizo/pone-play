@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Plus, Search, X } from "lucide-react";
 import { useTrackSearch } from "@/features/queue/hooks/use-track-search";
 import type { QueueItem } from "@/features/queue/types";
@@ -52,6 +52,15 @@ export const TrackSearchBox = ({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   const { data: tracks = [], isFetching, isDebouncing, error } = useTrackSearch(query);
   const categories = ROOM_MODE_GENRES[roomMode];
@@ -98,6 +107,12 @@ export const TrackSearchBox = ({
         type: "success",
         text: `"${track.title}" sumada a la cola.`,
       });
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setFeedback(null);
+      }, 3500);
       setQuery("");
       setActiveCategory(null);
       setActiveSubcategory(null);
