@@ -195,7 +195,7 @@ export const HostQueueModeration = ({
         ) : null}
 
         {!isLoading && queuedItems.length > 0 ? (
-          <ol className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1">
+          <ol className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1 [overflow-anchor:none]">
             {queuedItems.map((item, index) => {
               const isQueuedInSpotify = autoEnqueuedTrackId === item.id;
               const isTopWinner = item.id === topWinningId;

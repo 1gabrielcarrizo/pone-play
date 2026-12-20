@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Dumbbell, Loader2, PartyPopper, X } from "lucide-react";
+import { Dumbbell, Loader2, PartyPopper, Sparkles, X } from "lucide-react";
 import {
   createRoomSchema,
   type CreateRoomInput,
@@ -30,7 +30,9 @@ export const CreateRoomModal = ({
 }: CreateRoomModalProps) => {
   const [name, setName] = useState("");
   const [mode, setMode] = useState<RoomMode>("party");
-  const [presetId, setPresetId] = useState<RoomThemePresetId>("verde");
+  const [presetId, setPresetId] = useState<RoomThemePresetId | "dynamic">(
+    "dynamic"
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useLockBodyScroll(isOpen);
@@ -50,7 +52,7 @@ export const CreateRoomModal = ({
     const payload: CreateRoomInput = {
       name,
       mode,
-      themePreset: selectedPreset.id,
+      themePreset: presetId,
       accentColor: selectedPreset.accent,
       accentSecondary: selectedPreset.secondary,
       maxRequestsPerGuest: 0,
@@ -184,7 +186,29 @@ export const CreateRoomModal = ({
             <span className="text-xs font-semibold text-on-surface">
               Tema visual inicial
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => setPresetId("dynamic")}
+                className={cn(
+                  "rounded-md px-2.5 py-2 flex items-center gap-2 bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface cursor-pointer",
+                  presetId === "dynamic"
+                    ? "border-2 border-room-accent"
+                    : "border border-outline-variant"
+                )}
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, #10B981 0%, #8B5CF6 50%, #EC4899 100%)",
+                  }}
+                >
+                  <Sparkles className="w-2.5 h-2.5 text-white" aria-hidden="true" />
+                </span>
+                <span className="truncate">Dinámico</span>
+              </button>
+
               {ROOM_THEME_PRESETS.map((preset) => (
                 <button
                   key={preset.id}

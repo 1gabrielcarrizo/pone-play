@@ -7,6 +7,7 @@ import {
   Loader2,
   Palette,
   Pipette,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import type { UpdateRoomValues } from "@/features/rooms/schemas/room-schema";
@@ -83,6 +84,7 @@ export const BrandCustomizer = ({
   };
 
   const isCustomActive = room.themePreset === "custom";
+  const isDynamicActive = room.themePreset === "dynamic";
 
   return (
     <Card className="flex flex-col gap-gutter-md">
@@ -145,8 +147,53 @@ export const BrandCustomizer = ({
       <div
         role="group"
         aria-label="Selector de Temas"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-gutter-sm"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-sm"
       >
+        {/* Opción Dinámico: adapta color y portada según la canción actual */}
+        <button
+          type="button"
+          aria-pressed={isDynamicActive}
+          disabled={isSaving}
+          onClick={() =>
+            onUpdateBranding({
+              themePreset: "dynamic",
+            })
+          }
+          className={cn(
+            "text-left bg-surface-container-low rounded-md p-3.5 flex items-center justify-between gap-gutter-sm hover:bg-surface-container transition-all duration-120 cursor-pointer",
+            isDynamicActive
+              ? "border-2 border-room-accent"
+              : "border border-outline-variant"
+          )}
+        >
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <span
+              className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center"
+              style={{
+                background:
+                  "linear-gradient(135deg, #10B981 0%, #8B5CF6 50%, #EC4899 100%)",
+              }}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-white" aria-hidden="true" />
+            </span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline text-sm font-semibold text-on-surface truncate">
+                Dinámico
+              </span>
+              <span className="text-xs text-on-surface-variant truncate">
+                Color de la canción
+              </span>
+            </div>
+          </div>
+
+          {isDynamicActive ? (
+            <CheckCircle2
+              className="w-5 h-5 text-room-accent shrink-0"
+              aria-hidden="true"
+            />
+          ) : null}
+        </button>
+
         {ROOM_THEME_PRESETS.map((preset) => {
           const isActive = room.themePreset === preset.id;
 

@@ -32,6 +32,7 @@ import { updateRoomClient } from "@/features/rooms/services/rooms-client";
 import type { Room } from "@/features/rooms/types";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
+import { useCoverPalette } from "@/shared/hooks/use-cover-palette";
 import {
   buildRoomThemeStyle,
   type RoomThemePreset,
@@ -114,9 +115,23 @@ export const HostLiveConsole = ({
     setRoom(updated);
   };
 
+  const handleSelectDynamicTheme = async () => {
+    const updated = await updateRoomClient(room.id, {
+      themePreset: "dynamic",
+    });
+    setRoom(updated);
+  };
+
+  const isDynamicTheme = room.themePreset === "dynamic";
+  const activeCoverUrl =
+    player.playback?.currentTrack?.coverUrl ?? fallbackTrack?.coverUrl ?? null;
+  const coverPalette = useCoverPalette(activeCoverUrl, isDynamicTheme);
+  const activeAccent = coverPalette?.primary ?? room.accentColor;
+  const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
+
   return (
     <div
-      style={buildRoomThemeStyle(room.accentColor, room.accentSecondary)}
+      style={buildRoomThemeStyle(activeAccent, activeSecondary)}
       className="min-h-screen room-ambient-canvas text-on-surface"
     >
       <div className="w-full max-w-[1440px] mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md sm:py-gutter-lg flex flex-col gap-gutter-lg">
@@ -230,6 +245,7 @@ export const HostLiveConsole = ({
             <HostPlayerCard
               playback={player.playback}
               fallbackTrack={fallbackTrack}
+              showCoverBackdrop={isDynamicTheme}
               devices={player.devices}
               activeDeviceId={player.activeDeviceId}
               webSdkStatus={player.webSdkStatus}
@@ -294,6 +310,7 @@ export const HostLiveConsole = ({
         onOpenQr={() => setIsQrOpen(true)}
         onCopyPin={handleCopyPin}
         onSelectPreset={(preset) => void handleQuickPreset(preset)}
+        onSelectDynamicTheme={() => void handleSelectDynamicTheme()}
       />
 
       <RoomQrModal room={isQrOpen ? room : null} onClose={() => setIsQrOpen(false)} />

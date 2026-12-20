@@ -21,12 +21,14 @@ import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
 import type { QueueItem } from "@/features/queue/types";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { CardCoverBackdrop } from "@/shared/components/ui/card-cover-backdrop";
 import { useLocalPreference } from "@/shared/hooks/use-local-preference";
 import { formatDurationMs } from "@/shared/lib/format";
 
 interface HostPlayerCardProps {
   playback: PlaybackState | null;
   fallbackTrack: QueueItem | null;
+  showCoverBackdrop?: boolean;
   devices: PlaybackDevice[];
   activeDeviceId?: string;
   webSdkStatus: WebSdkStatus;
@@ -43,6 +45,7 @@ interface HostPlayerCardProps {
 export const HostPlayerCard = ({
   playback,
   fallbackTrack,
+  showCoverBackdrop = false,
   devices,
   activeDeviceId,
   webSdkStatus,
@@ -108,12 +111,17 @@ export const HostPlayerCard = ({
   };
 
   return (
-    <Card className="flex flex-col gap-gutter-md">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="font-headline text-lg font-semibold text-on-surface">
-          Reproductor Principal
-        </h2>
-      </div>
+    <Card className="relative overflow-hidden flex flex-col gap-gutter-md">
+      {showCoverBackdrop ? (
+        <CardCoverBackdrop coverUrl={track?.coverUrl} />
+      ) : null}
+
+      <div className="relative z-10 flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="font-headline text-lg font-semibold text-on-surface">
+            Reproductor Principal
+          </h2>
+        </div>
 
       {/* Selector de dispositivo (PonePlay Web integrado o app oficial Spotify Connect) */}
       <div className="flex items-center gap-2 rounded-md bg-surface-container-low border border-outline-variant px-3 py-2">
@@ -260,6 +268,7 @@ export const HostPlayerCard = ({
           {playerError}
         </p>
       ) : null}
+      </div>
     </Card>
   );
 };

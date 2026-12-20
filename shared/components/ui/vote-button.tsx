@@ -27,7 +27,10 @@ export const VoteButton = ({
     <button
       type="button"
       disabled={disabled}
-      onClick={onClick}
+      onClick={(event) => {
+        event.currentTarget.blur();
+        onClick();
+      }}
       aria-pressed={hasVoted}
       aria-label={
         hasVoted ? `Quitar voto a ${trackTitle}` : `Votar por ${trackTitle}`

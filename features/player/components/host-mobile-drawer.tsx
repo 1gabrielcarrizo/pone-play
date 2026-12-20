@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Palette,
   QrCode,
+  Sparkles,
   Tv,
   X,
 } from "lucide-react";
@@ -31,6 +32,7 @@ interface HostMobileDrawerProps {
   onOpenQr: () => void;
   onCopyPin: () => void;
   onSelectPreset: (preset: RoomThemePreset) => void;
+  onSelectDynamicTheme: () => void;
 }
 
 export const HostMobileDrawer = ({
@@ -42,6 +44,7 @@ export const HostMobileDrawer = ({
   onOpenQr,
   onCopyPin,
   onSelectPreset,
+  onSelectDynamicTheme,
 }: HostMobileDrawerProps) => {
   useLockBodyScroll(isOpen);
 
@@ -141,6 +144,20 @@ export const HostMobileDrawer = ({
                 <span>Tema rápido</span>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Aplicar tema Dinámico según la canción"
+                  onClick={onSelectDynamicTheme}
+                  className="w-8 h-8 rounded-full border-2 cursor-pointer transition-transform active:scale-95 flex items-center justify-center"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, #10B981 0%, #8B5CF6 50%, #EC4899 100%)",
+                    borderColor:
+                      room.themePreset === "dynamic" ? "#EDF1FB" : "transparent",
+                  }}
+                >
+                  <Sparkles className="w-4 h-4 text-white" aria-hidden="true" />
+                </button>
                 {ROOM_THEME_PRESETS.map((preset) => (
                   <button
                     key={preset.id}

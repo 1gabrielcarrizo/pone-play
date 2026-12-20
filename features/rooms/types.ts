@@ -8,7 +8,7 @@ export interface Room {
   slug: string;
   pinCode: string;
   mode: RoomMode;
-  themePreset: RoomThemePresetId | "custom";
+  themePreset: RoomThemePresetId | "custom" | "dynamic";
   accentColor: string;
   accentSecondary: string;
   logoUrl: string | null;

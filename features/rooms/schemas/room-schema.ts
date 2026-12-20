@@ -13,6 +13,7 @@ export const roomThemePresetSchema = z.enum([
   "cyberpunk",
   "solar",
   "custom",
+  "dynamic",
 ]);
 
 export const createRoomSchema = z.object({

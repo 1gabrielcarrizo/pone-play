@@ -28,12 +28,13 @@ export interface DbRoomRow {
 }
 
 const VALID_MODES: readonly RoomMode[] = ["party", "gym"];
-const VALID_PRESETS: readonly (RoomThemePresetId | "custom")[] = [
+const VALID_PRESETS: readonly (RoomThemePresetId | "custom" | "dynamic")[] = [
   "verde",
   "fuego",
   "cyberpunk",
   "solar",
   "custom",
+  "dynamic",
 ];
 const VALID_PROVIDERS: readonly MusicProviderId[] = ["spotify", "youtube"];
 
@@ -47,9 +48,9 @@ export const mapDbRoomToRoom = (row: DbRoomRow): Room => ({
     ? (row.mode as RoomMode)
     : "party",
   themePreset: VALID_PRESETS.includes(
-    row.theme_preset as RoomThemePresetId | "custom"
+    row.theme_preset as RoomThemePresetId | "custom" | "dynamic"
   )
-    ? (row.theme_preset as RoomThemePresetId | "custom")
+    ? (row.theme_preset as RoomThemePresetId | "custom" | "dynamic")
     : "verde",
   accentColor: row.accent_color ?? "#10B981",
   accentSecondary: row.accent_secondary ?? row.accent_color ?? "#10B981",

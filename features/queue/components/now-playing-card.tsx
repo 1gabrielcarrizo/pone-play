@@ -4,16 +4,19 @@ import { Disc3, Music2 } from "lucide-react";
 import type { RoomPlaybackSyncState } from "@/features/player/hooks/use-room-playback-sync";
 import type { QueueItem } from "@/features/queue/types";
 import { Card } from "@/shared/components/ui/card";
+import { CardCoverBackdrop } from "@/shared/components/ui/card-cover-backdrop";
 import { formatDurationMs } from "@/shared/lib/format";
 
 interface NowPlayingCardProps {
   track: QueueItem | null;
   playbackSync?: RoomPlaybackSyncState;
+  showCoverBackdrop?: boolean;
 }
 
 export const NowPlayingCard = ({
   track,
   playbackSync,
+  showCoverBackdrop = false,
 }: NowPlayingCardProps) => {
   if (!track) {
     return (
@@ -77,8 +80,12 @@ export const NowPlayingCard = ({
         </span>
       </div>
 
-      <Card className="p-gutter-md flex flex-col gap-3 border-room-accent/50">
-        <div className="flex items-center gap-gutter-md min-w-0">
+      <Card className="relative overflow-hidden p-gutter-md flex flex-col gap-3 border-room-accent/50">
+        {showCoverBackdrop ? (
+          <CardCoverBackdrop coverUrl={track.coverUrl} />
+        ) : null}
+
+        <div className="relative z-10 flex items-center gap-gutter-md min-w-0">
           <div className="w-16 h-16 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
             {track.coverUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -106,7 +113,7 @@ export const NowPlayingCard = ({
         </div>
 
         {durationMs > 0 ? (
-          <div className="flex flex-col gap-1">
+          <div className="relative z-10 flex flex-col gap-1">
             <div
               role="progressbar"
               aria-label="Progreso de la canción actual"

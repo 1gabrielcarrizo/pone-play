@@ -31,6 +31,7 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { useCoverPalette } from "@/shared/hooks/use-cover-palette";
 import { useOnlineStatus } from "@/shared/hooks/use-online-status";
 import { formatDistanceMeters } from "@/shared/lib/geo";
 import { buildRoomThemeStyle } from "@/shared/lib/room-theme";
@@ -150,6 +151,11 @@ export const GuestRoomLiveShell = ({
     hasRequestLimit && activeOwnRequestCount >= room.maxRequestsPerGuest;
   const showReconnectBanner = !isOnline || roomReconnecting || queueReconnecting;
 
+  const isDynamicTheme = room.themePreset === "dynamic";
+  const coverPalette = useCoverPalette(nowPlaying?.coverUrl, isDynamicTheme);
+  const activeAccent = coverPalette?.primary ?? room.accentColor;
+  const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
+
   if (!room.isLive) {
     return (
       <div className="min-h-screen w-full max-w-md mx-auto px-gutter-md py-gutter-xl flex items-center justify-center">
@@ -176,7 +182,7 @@ export const GuestRoomLiveShell = ({
 
   return (
     <div
-      style={buildRoomThemeStyle(room.accentColor, room.accentSecondary)}
+      style={buildRoomThemeStyle(activeAccent, activeSecondary)}
       className="min-h-screen room-ambient-canvas text-on-surface"
     >
       <div className="w-full max-w-md mx-auto px-gutter-md pb-gutter-xl pt-gutter-sm flex flex-col gap-gutter-md">
@@ -272,7 +278,11 @@ export const GuestRoomLiveShell = ({
         ) : null}
 
         {/* 2. Canción Sonando Ahora con barra y tiempo restante */}
-        <NowPlayingCard track={nowPlaying} playbackSync={playbackSync} />
+        <NowPlayingCard
+          track={nowPlaying}
+          playbackSync={playbackSync}
+          showCoverBackdrop={isDynamicTheme}
+        />
 
         {/* 3. Buscador de Spotify + Chips rápidos */}
         {geofence.isBlockedByDistance ? (
