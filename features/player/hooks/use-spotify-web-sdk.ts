@@ -128,11 +128,54 @@ export const useSpotifyWebSdk = (roomName: string) => {
     }
   }, []);
 
+  const seekWebPlayer = useCallback(async (positionMs: number): Promise<boolean> => {
+    const player = playerRef.current;
+    if (!player?.seek) {
+      return false;
+    }
+    try {
+      await player.seek(Math.max(0, Math.round(positionMs)));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const pauseWebPlayer = useCallback(async (): Promise<boolean> => {
+    const player = playerRef.current;
+    if (!player?.pause) {
+      return false;
+    }
+    try {
+      await player.pause();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const resumeWebPlayer = useCallback(async (): Promise<boolean> => {
+    const player = playerRef.current;
+    if (!player?.resume) {
+      return false;
+    }
+    try {
+      await player.activateElement?.();
+      await player.resume();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   return {
     webDeviceId,
     sdkStatus,
     sdkError,
     activateWebAudio,
     setWebVolume,
+    seekWebPlayer,
+    pauseWebPlayer,
+    resumeWebPlayer,
   };
 };

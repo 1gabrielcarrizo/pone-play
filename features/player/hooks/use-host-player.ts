@@ -56,8 +56,16 @@ export const useHostPlayer = ({
   );
   const [lockedVolume, setLockedVolume] = useState<number | null>(null);
 
-  const { webDeviceId, sdkStatus, sdkError, activateWebAudio, setWebVolume } =
-    useSpotifyWebSdk(roomName);
+  const {
+    webDeviceId,
+    sdkStatus,
+    sdkError,
+    activateWebAudio,
+    setWebVolume,
+    seekWebPlayer,
+    pauseWebPlayer,
+    resumeWebPlayer,
+  } = useSpotifyWebSdk(roomName);
 
   // Refs for stable continuous playback & volume lock timer
   const enqueuedForSourceTrackRef = useRef<string | null>(null);
@@ -403,9 +411,16 @@ export const useHostPlayer = ({
           payload: { ...pausedSnap, sentAt: Date.now() },
         });
       }
-      await runCommand(() =>
-        sendSpotifyPlayerCommand({ action: "pause", deviceId: activeDeviceId })
-      );
+      await runCommand(async () => {
+        if (isUsingWebPlayer) {
+          const handled = await pauseWebPlayer();
+          if (handled) return;
+        }
+        await sendSpotifyPlayerCommand({
+          action: "pause",
+          deviceId: activeDeviceId,
+        });
+      });
       return;
     }
 
@@ -432,9 +447,16 @@ export const useHostPlayer = ({
       return;
     }
 
-    await runCommand(() =>
-      sendSpotifyPlayerCommand({ action: "play", deviceId: activeDeviceId })
-    );
+    await runCommand(async () => {
+      if (isUsingWebPlayer) {
+        const handled = await resumeWebPlayer();
+        if (handled) return;
+      }
+      await sendSpotifyPlayerCommand({
+        action: "play",
+        deviceId: activeDeviceId,
+      });
+    });
   };
 
   const setVolume = (volumePercent: number) => {
@@ -533,13 +555,17 @@ export const useHostPlayer = ({
           payload: { ...nextSnap, sentAt: Date.now() },
         });
       }
-      return runCommand(() =>
-        sendSpotifyPlayerCommand({
+      return runCommand(async () => {
+        if (isUsingWebPlayer) {
+          const handled = await seekWebPlayer(safePos);
+          if (handled) return;
+        }
+        await sendSpotifyPlayerCommand({
           action: "seek",
           positionMs: safePos,
           deviceId: activeDeviceId,
-        })
-      );
+        });
+      });
     },
     setVolume,
     transferDevice: (deviceId: string) => {

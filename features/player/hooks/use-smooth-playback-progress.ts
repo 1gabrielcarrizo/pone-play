@@ -145,7 +145,7 @@ export const useSmoothPlaybackProgress = ({
     }
     seekTimerRef.current = window.setTimeout(() => {
       onCommitSeek(clamped);
-    }, 150);
+    }, 80);
   };
 
   return {

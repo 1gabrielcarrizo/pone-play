@@ -17,6 +17,9 @@ export interface SpotifyWebPlayerInstance {
   disconnect: () => void;
   activateElement?: () => Promise<void>;
   setVolume?: (volume: number) => Promise<void>;
+  seek?: (positionMs: number) => Promise<void>;
+  pause?: () => Promise<void>;
+  resume?: () => Promise<void>;
   addListener: (
     event: string,
     cb: (payload: SpotifyWebPlayerReadyEvent & SpotifyWebPlayerErrorEvent) => void
