@@ -10,15 +10,17 @@ import {
   SkipBack,
   SkipForward,
   Speaker,
-  Sparkles,
   Volume2,
 } from "lucide-react";
 import { useSmoothPlaybackProgress } from "@/features/player/hooks/use-smooth-playback-progress";
-import type { WebSdkStatus } from "@/features/player/hooks/use-spotify-web-sdk";
+import {
+  HOST_VOLUME_STORAGE_KEY,
+  type WebSdkStatus,
+} from "@/features/player/hooks/use-spotify-web-sdk";
 import type { PlaybackDevice, PlaybackState } from "@/features/player/types";
-import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
+import { useLocalPreference } from "@/shared/hooks/use-local-preference";
 import { formatDurationMs } from "@/shared/lib/format";
 
 interface HostPlayerCardProps {
@@ -28,7 +30,6 @@ interface HostPlayerCardProps {
   webSdkStatus: WebSdkStatus;
   isUsingWebPlayer: boolean;
   playerError: string | null;
-  hasAutoEnqueuedNext: boolean;
   onTogglePlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -44,7 +45,6 @@ export const HostPlayerCard = ({
   webSdkStatus,
   isUsingWebPlayer,
   playerError,
-  hasAutoEnqueuedNext,
   onTogglePlayPause,
   onPrevious,
   onNext,
@@ -52,6 +52,11 @@ export const HostPlayerCard = ({
   onVolumeChange,
   onSelectDevice,
 }: HostPlayerCardProps) => {
+  const [savedVolumeStr] = useLocalPreference(HOST_VOLUME_STORAGE_KEY, "75");
+  const savedVolume = Math.min(
+    100,
+    Math.max(0, Math.round(Number(savedVolumeStr) || 75))
+  );
   const [optimisticVolume, setOptimisticVolume] = useState<number | null>(null);
   const [optimisticPlaying, setOptimisticPlaying] = useState<boolean | null>(null);
   const volumeTimerRef = useRef<number | null>(null);
@@ -62,7 +67,8 @@ export const HostPlayerCard = ({
   const durationMs = playback?.durationMs ?? 0;
   const serverProgressMs = playback?.progressMs ?? 0;
   const isPlayingFromServer = Boolean(playback?.isPlaying);
-  const effectiveVolume = optimisticVolume ?? playback?.volumePercent ?? 75;
+  const effectiveVolume =
+    optimisticVolume ?? playback?.volumePercent ?? savedVolume;
   const effectivePlaying = optimisticPlaying ?? isPlayingFromServer;
 
   const { displayProgressMs, handleInstantSeek } = useSmoothPlaybackProgress({
@@ -104,12 +110,6 @@ export const HostPlayerCard = ({
         <h2 className="font-headline text-lg font-semibold text-on-surface">
           Reproductor Principal
         </h2>
-        <Badge variant="accent" withDot>
-          <Sparkles className="w-3 h-3" aria-hidden="true" />
-          <span>
-            {hasAutoEnqueuedNext ? "Siguiente enviada a Spotify" : "Auto-cola activa"}
-          </span>
-        </Badge>
       </div>
 
       {/* Selector de dispositivo (PonePlay Web integrado o app oficial Spotify Connect) */}
@@ -178,11 +178,6 @@ export const HostPlayerCard = ({
             {track
               ? track.artist
               : "Toca Play o elige cualquier tema de la cola o tus playlists"}
-          </p>
-          <p className="text-[11px] text-on-surface-variant/80">
-            {isUsingWebPlayer
-              ? "Sonando directo en este navegador. Para usar tu Crossfade de Spotify (0s–12s), elige tu app oficial arriba."
-              : "Conectado a tu app oficial de Spotify: respeta automáticamente tu configuración de Crossfade (0s–12s)."}
           </p>
         </div>
       </div>

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SpotifyWebPlayerInstance } from "@/features/player/adapters/spotify-sdk-types";
+import { readStoredNumber } from "@/shared/hooks/use-local-preference";
 
 const SPOTIFY_SDK_SCRIPT_ID = "spotify-web-playback-sdk";
 const SPOTIFY_SDK_SRC = "https://sdk.scdn.co/spotify-player.js";
+export const HOST_VOLUME_STORAGE_KEY = "poneplay_host_volume_v1";
 
 export type WebSdkStatus = "loading" | "ready" | "error";
 
@@ -35,9 +37,10 @@ export const useSpotifyWebSdk = (roomName: string) => {
         return;
       }
 
+      const initialVol = readStoredNumber(HOST_VOLUME_STORAGE_KEY, 75, 0, 100);
       const player = new window.Spotify.Player({
         name: `PonePlay Web — ${roomName.slice(0, 28)}`,
-        volume: 0.75,
+        volume: initialVol / 100,
         getOAuthToken: (callback) => {
           void fetchEphemeralPlaybackToken().then((token) => {
             if (token) {

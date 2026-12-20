@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSpotifyWebSdk } from "@/features/player/hooks/use-spotify-web-sdk";
+import {
+  HOST_VOLUME_STORAGE_KEY,
+  useSpotifyWebSdk,
+} from "@/features/player/hooks/use-spotify-web-sdk";
+import {
+  readStoredNumber,
+  writeStoredPreference,
+} from "@/shared/hooks/use-local-preference";
 import {
   fetchSpotifyPlayerState,
   sendSpotifyPlayerCommand,
@@ -107,7 +114,8 @@ export const useHostPlayer = ({
         name: "PonePlay Web (Este navegador)",
         type: "Computer",
         isActive: !rawPlayback?.activeDevice,
-        volumePercent: lockedVolume ?? 75,
+        volumePercent:
+          lockedVolume ?? readStoredNumber(HOST_VOLUME_STORAGE_KEY, 75, 0, 100),
       },
       ...apiDevices,
     ];
@@ -414,6 +422,7 @@ export const useHostPlayer = ({
 
   const setVolume = (volumePercent: number) => {
     const safeVol = Math.min(100, Math.max(0, Math.round(volumePercent)));
+    writeStoredPreference(HOST_VOLUME_STORAGE_KEY, String(safeVol));
     setLockedVolume(safeVol);
 
     if (volumeUnlockTimerRef.current) {

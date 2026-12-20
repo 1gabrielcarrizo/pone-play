@@ -253,7 +253,6 @@ export const HostLiveConsole = ({
               webSdkStatus={player.webSdkStatus}
               isUsingWebPlayer={player.isUsingWebPlayer}
               playerError={player.playerError}
-              hasAutoEnqueuedNext={Boolean(player.autoEnqueuedTrackId)}
               onTogglePlayPause={player.togglePlayPause}
               onPrevious={player.playPrevious}
               onNext={player.playNextWinningTrack}

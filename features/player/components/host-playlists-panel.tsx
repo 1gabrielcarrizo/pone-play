@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpDown, Check, ListMusic, Loader2, Plus, Search } from "lucide-react";
 import { SpotifyLoginButton } from "@/features/auth/components/spotify-login-button";
@@ -11,9 +11,19 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { useLocalPreference } from "@/shared/hooks/use-local-preference";
 import type { NormalizedTrack } from "@/shared/types/domain";
 
-type PlaylistSortOption = "recent" | "alpha-asc" | "alpha-desc" | "tracks-desc" | "tracks-asc";
+const PLAYLIST_SORT_OPTIONS = [
+  "recent",
+  "alpha-asc",
+  "alpha-desc",
+  "tracks-desc",
+  "tracks-asc",
+] as const;
+
+type PlaylistSortOption = (typeof PLAYLIST_SORT_OPTIONS)[number];
+const PLAYLIST_SORT_STORAGE_KEY = "poneplay_playlist_sort_v1";
 
 interface HostPlaylistsPanelProps {
   roomId: string;
@@ -27,8 +37,21 @@ export const HostPlaylistsPanel = ({
   const [importingId, setImportingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<PlaylistSortOption>("recent");
+  const [sortBy, setSortBy] = useLocalPreference<PlaylistSortOption>(
+    PLAYLIST_SORT_STORAGE_KEY,
+    "recent",
+    PLAYLIST_SORT_OPTIONS
+  );
   const [filterText, setFilterText] = useState("");
+  const statusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   const playlistsQuery = useQuery({
     queryKey: ["host-spotify-playlists"],
@@ -87,6 +110,12 @@ export const HostPlaylistsPanel = ({
           ? `Se cargaron ${addedCount} temas de "${name}" en la cola.`
           : `Los temas de "${name}" ya estaban en la cola.`
       );
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+      statusTimerRef.current = window.setTimeout(() => {
+        setStatusMessage(null);
+      }, 3500);
     } catch (err) {
       setErrorMessage(
         err instanceof Error
