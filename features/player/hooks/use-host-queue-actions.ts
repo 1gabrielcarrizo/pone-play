@@ -25,7 +25,7 @@ interface UseHostQueueActionsOptions {
   hostId: string;
   existingTrackIds: Set<string>;
   isCurrentlyPlaying: boolean;
-  onPlayQueueItemNow: (item: QueueItem) => Promise<void>;
+  onPlayNormalizedTrackNow: (track: NormalizedTrack) => Promise<void>;
   onPlaybackCleared: () => void;
 }
 
@@ -44,7 +44,7 @@ export const useHostQueueActions = ({
   hostId,
   existingTrackIds,
   isCurrentlyPlaying,
-  onPlayQueueItemNow,
+  onPlayNormalizedTrackNow,
   onPlaybackCleared,
 }: UseHostQueueActionsOptions) => {
   const queryClient = useQueryClient();
@@ -162,9 +162,7 @@ export const useHostQueueActions = ({
   };
 
   const playSingleTrackNow = async (track: NormalizedTrack): Promise<void> => {
-    const inserted = await hostAddTrackToQueue(roomId, track, "queued");
-    await onPlayQueueItemNow(inserted);
-    refreshQueue();
+    await onPlayNormalizedTrackNow(track);
   };
 
   const shuffleQueue = () => {

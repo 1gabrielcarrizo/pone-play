@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -99,7 +99,7 @@ export const HostLiveConsole = ({
     hostId: host.id,
     existingTrackIds,
     isCurrentlyPlaying: Boolean(player.playback?.isPlaying),
-    onPlayQueueItemNow: player.playQueueItemNow,
+    onPlayNormalizedTrackNow: player.playNormalizedTrackNow,
     onPlaybackCleared: player.notifyPlaybackCleared,
   });
 
@@ -160,6 +160,28 @@ export const HostLiveConsole = ({
   );
   const activeAccent = coverPalette?.primary ?? room.accentColor;
   const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
+
+  // Persiste el color dinámico de la canción actual en DB para que al recargar (F5) o entrar invitados nuevos
+  // ya venga pintado desde el milisegundo 0 sin mostrar el verde por defecto
+  const lastPersistedPaletteRef = useRef<string>(
+    `${room.accentColor}|${room.accentSecondary}`
+  );
+  useEffect(() => {
+    if (!isDynamicTheme || !coverPalette) {
+      return;
+    }
+    const signature = `${coverPalette.primary}|${coverPalette.secondary}`;
+    if (signature === lastPersistedPaletteRef.current) {
+      return;
+    }
+    lastPersistedPaletteRef.current = signature;
+    void updateRoomClient(room.id, {
+      accentColor: coverPalette.primary,
+      accentSecondary: coverPalette.secondary,
+    }).catch(() => {
+      // No bloquea la UI; reintenta en la próxima canción
+    });
+  }, [isDynamicTheme, coverPalette, room.id]);
 
   return (
     <div

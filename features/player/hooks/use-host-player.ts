@@ -16,9 +16,13 @@ import {
 } from "@/features/player/services/spotify-player-client";
 import { usePlayerStore } from "@/features/player/stores/player-store";
 import type { PlaybackDevice } from "@/features/player/types";
-import { hostMarkItemPlaying } from "@/features/queue/services/host-queue-client";
+import {
+  hostAddTrackToQueue,
+  hostMarkItemPlaying,
+} from "@/features/queue/services/host-queue-client";
 import type { RoomQueueSnapshot } from "@/features/queue/services/queue-client";
 import type { QueueItem } from "@/features/queue/types";
+import type { NormalizedTrack } from "@/shared/types/domain";
 import {
   readStoredNumber,
   writeStoredPreference,
@@ -60,14 +64,23 @@ export const useHostPlayer = ({
   const desiredPlayingRef = useRef<boolean>(false);
   const forwardHistoryRef = useRef<QueueItem[]>([]);
   const resetAutoEnqueueRef = useRef<() => void>(() => {});
+  const markManualPauseRef = useRef<(ms?: number) => void>(() => {});
 
   const handleWebStateChange = useCallback(
     (update: WebSdkPlaybackUpdate) => {
-      // Actualiza progreso real al instante desde el motor local del navegador
+      // Actualiza progreso real al instante solo si coincide con la pista activa (evita contaminar un cambio recién iniciado)
       queryClient.setQueryData<SpotifyPlayerResponse>(
         ["host-spotify-player", roomId],
         (prev) => {
           if (!prev?.playback) return prev;
+          const activeTrackId = prev.playback.currentTrack?.externalTrackId;
+          if (
+            update.trackId &&
+            activeTrackId &&
+            update.trackId !== activeTrackId
+          ) {
+            return prev;
+          }
           return {
             ...prev,
             playback: {
@@ -226,6 +239,80 @@ export const useHostPlayer = ({
     [isUsingWebPlayer, activateWebAudio, queryClient, roomId]
   );
 
+  const prepareOptimisticTrackSwitch = useCallback(
+    (track: NormalizedTrack, removeQueueItemId?: string) => {
+      resetAutoEnqueueRef.current();
+      markManualPauseRef.current(4_000);
+
+      // Libera bloqueo previo de Play/Pausa para que el reloj arranque recién cuando suene el audio real
+      if (playingUnlockTimerRef.current) {
+        window.clearTimeout(playingUnlockTimerRef.current);
+      }
+      setLockedPlaying(null);
+      desiredPlayingRef.current = true;
+
+      // Corta al instante (0ms) el audio anterior en PonePlay Web para no mezclar sonido viejo con portada nueva
+      if (isUsingWebPlayer) {
+        void pauseWebPlayer();
+      }
+
+      broadcastTrackStart({
+        trackId: track.externalTrackId,
+        title: track.title,
+        artist: track.artist,
+        coverUrl: track.coverUrl ?? null,
+        progressMs: 0,
+        durationMs: track.durationMs,
+        isPlaying: false,
+      });
+
+      queryClient.setQueryData<SpotifyPlayerResponse>(
+        ["host-spotify-player", roomId],
+        (prev) => ({
+          devices: prev?.devices ?? [],
+          playback: {
+            provider: track.provider,
+            isPlaying: false,
+            progressMs: 0,
+            durationMs: track.durationMs,
+            volumePercent:
+              prev?.playback?.volumePercent ??
+              lockedVolume ??
+              readStoredNumber(HOST_VOLUME_STORAGE_KEY, 75, 0, 100),
+            activeDevice: prev?.playback?.activeDevice ?? null,
+            currentTrack: track,
+            updatedAt: Date.now(),
+          },
+        })
+      );
+
+      if (removeQueueItemId) {
+        queryClient.setQueriesData<RoomQueueSnapshot>(
+          { queryKey: ["room-queue", roomId] },
+          (prev) => {
+            if (!prev) return prev;
+            const target = prev.queued.find((q) => q.id === removeQueueItemId);
+            return {
+              ...prev,
+              nowPlaying: target
+                ? { ...target, status: "playing" }
+                : prev.nowPlaying,
+              queued: prev.queued.filter((q) => q.id !== removeQueueItemId),
+            };
+          }
+        );
+      }
+    },
+    [
+      isUsingWebPlayer,
+      pauseWebPlayer,
+      broadcastTrackStart,
+      queryClient,
+      roomId,
+      lockedVolume,
+    ]
+  );
+
   const playQueueItemNow = useCallback(
     async (
       item: QueueItem,
@@ -240,11 +327,7 @@ export const useHostPlayer = ({
         forwardHistoryRef.current = [];
       }
 
-      resetAutoEnqueueRef.current();
-      lockPlayingState(true);
-
-      // Optimistic UI (0ms): muestra al instante portada, título y 0:00 en Reproductor, Cola, TV e Invitados
-      const nextNormalized = {
+      const nextNormalized: NormalizedTrack = {
         provider: item.provider,
         externalTrackId: item.externalTrackId,
         title: item.title,
@@ -255,47 +338,7 @@ export const useHostPlayer = ({
         uri: item.trackUri,
       };
 
-      broadcastTrackStart({
-        trackId: item.externalTrackId,
-        title: item.title,
-        artist: item.artist,
-        coverUrl: item.coverUrl,
-        progressMs: 0,
-        durationMs: item.durationMs,
-        isPlaying: true,
-      });
-
-      queryClient.setQueryData<SpotifyPlayerResponse>(
-        ["host-spotify-player", roomId],
-        (prev) => ({
-          devices: prev?.devices ?? [],
-          playback: {
-            provider: item.provider,
-            isPlaying: true,
-            progressMs: 0,
-            durationMs: item.durationMs,
-            volumePercent:
-              prev?.playback?.volumePercent ??
-              lockedVolume ??
-              readStoredNumber(HOST_VOLUME_STORAGE_KEY, 75, 0, 100),
-            activeDevice: prev?.playback?.activeDevice ?? null,
-            currentTrack: nextNormalized,
-            updatedAt: Date.now(),
-          },
-        })
-      );
-
-      queryClient.setQueriesData<RoomQueueSnapshot>(
-        { queryKey: ["room-queue", roomId] },
-        (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            nowPlaying: { ...item, status: "playing" },
-            queued: prev.queued.filter((q) => q.id !== item.id),
-          };
-        }
-      );
+      prepareOptimisticTrackSwitch(nextNormalized, item.id);
 
       await runCommand(async () => {
         await Promise.all([
@@ -309,15 +352,36 @@ export const useHostPlayer = ({
         void queryClient.invalidateQueries({ queryKey: ["room-queue", roomId] });
       }, 650);
     },
-    [
-      roomId,
-      activeDeviceId,
-      queryClient,
-      runCommand,
-      lockPlayingState,
-      broadcastTrackStart,
-      lockedVolume,
-    ]
+    [roomId, activeDeviceId, queryClient, runCommand, prepareOptimisticTrackSwitch]
+  );
+
+  const playNormalizedTrackNow = useCallback(
+    async (track: NormalizedTrack) => {
+      if (!track.uri) {
+        setCommandError("Esta canción no tiene URI de Spotify.");
+        return;
+      }
+
+      forwardHistoryRef.current = [];
+      prepareOptimisticTrackSwitch(track);
+
+      // Ejecuta Spotify Play + guardado en Supabase en paralelo (ahorra ~300ms en el botón "Ya")
+      await runCommand(async () => {
+        await Promise.all([
+          hostAddTrackToQueue(roomId, track, "playing"),
+          sendSpotifyPlayerCommand({
+            action: "play",
+            trackUri: track.uri as string,
+            deviceId: activeDeviceId,
+          }),
+        ]);
+        void queryClient.invalidateQueries({ queryKey: ["room-queue", roomId] });
+        void queryClient.invalidateQueries({
+          queryKey: ["host-recent-played", roomId],
+        });
+      }, 650);
+    },
+    [roomId, activeDeviceId, queryClient, runCommand, prepareOptimisticTrackSwitch]
   );
 
   const { autoEnqueuedTrackId, resetAutoEnqueue, markManualPause, markManualSeek } =
@@ -334,7 +398,8 @@ export const useHostPlayer = ({
 
   useEffect(() => {
     resetAutoEnqueueRef.current = resetAutoEnqueue;
-  }, [resetAutoEnqueue]);
+    markManualPauseRef.current = markManualPause;
+  }, [resetAutoEnqueue, markManualPause]);
 
   const playNextWinningTrack = async () => {
     // Si veníamos de tocar ⏮ (Anterior), ⏭ vuelve primero a la canción de la que retrocedimos
@@ -521,6 +586,7 @@ export const useHostPlayer = ({
     playPrevious,
     playNextWinningTrack,
     playQueueItemNow,
+    playNormalizedTrackNow,
     seekTo,
     setVolume,
     transferDevice: (deviceId: string) => {
