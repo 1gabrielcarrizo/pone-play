@@ -5,16 +5,19 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { PlaybackState } from "@/features/player/types";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
 
-interface PlaybackBroadcastSnapshot {
+export interface PlaybackBroadcastSnapshot {
   trackId: string;
+  title?: string;
+  artist?: string;
+  coverUrl?: string | null;
   progressMs: number;
   durationMs: number;
   isPlaying: boolean;
 }
 
 /**
- * Sincroniza progreso, duración y Play/Pausa del anfitrión hacia Vista TV
- * e Invitados mediante Supabase Realtime Broadcast (sin escrituras a DB).
+ * Sincroniza pista actual, portada, progreso y Play/Pausa del anfitrión hacia
+ * Vista TV e Invitados mediante Supabase Realtime Broadcast (<100ms, sin DB writes).
  */
 export const useHostPlaybackBroadcast = (
   roomId: string,
@@ -59,6 +62,9 @@ export const useHostPlaybackBroadcast = (
 
     const snapshot: PlaybackBroadcastSnapshot = {
       trackId: currentTrack.externalTrackId,
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      coverUrl: currentTrack.coverUrl ?? null,
       progressMs: rawPlayback.progressMs,
       durationMs: rawPlayback.durationMs,
       isPlaying: rawPlayback.isPlaying,
@@ -92,6 +98,18 @@ export const useHostPlaybackBroadcast = (
     []
   );
 
+  const broadcastTrackStart = useCallback(
+    (snapshot: PlaybackBroadcastSnapshot) => {
+      latestRef.current = snapshot;
+      void channelRef.current?.send({
+        type: "broadcast",
+        event: "playback_sync",
+        payload: { ...snapshot, sentAt: Date.now() },
+      });
+    },
+    []
+  );
+
   const notifyPlaybackCleared = useCallback(() => {
     latestRef.current = null;
     void channelRef.current?.send({
@@ -103,6 +121,7 @@ export const useHostPlaybackBroadcast = (
 
   return {
     broadcastPatch,
+    broadcastTrackStart,
     notifyPlaybackCleared,
   };
 };

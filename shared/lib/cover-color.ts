@@ -3,6 +3,29 @@ export interface CoverPalette {
   secondary: string;
 }
 
+const MAX_PALETTE_CACHE = 40;
+const paletteCache = new Map<string, CoverPalette>();
+
+export const getCachedCoverPalette = (
+  imageUrl?: string | null
+): CoverPalette | null => {
+  if (!imageUrl) return null;
+  return paletteCache.get(imageUrl) ?? null;
+};
+
+const savePaletteCache = (imageUrl: string, palette: CoverPalette) => {
+  if (paletteCache.size >= MAX_PALETTE_CACHE) {
+    const oldestKey = paletteCache.keys().next().value;
+    if (oldestKey) paletteCache.delete(oldestKey);
+  }
+  paletteCache.set(imageUrl, palette);
+};
+
+export const preloadCoverPalette = (imageUrl?: string | null): void => {
+  if (!imageUrl || paletteCache.has(imageUrl)) return;
+  void extractCoverPalette(imageUrl);
+};
+
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
@@ -35,9 +58,14 @@ const boostSaturationAndLightness = (
 
 export const extractCoverPalette = (
   imageUrl?: string | null
-): Promise<{ primary: string; secondary: string } | null> => {
+): Promise<CoverPalette | null> => {
   if (!imageUrl || typeof window === "undefined") {
     return Promise.resolve(null);
+  }
+
+  const cached = paletteCache.get(imageUrl);
+  if (cached) {
+    return Promise.resolve(cached);
   }
 
   return new Promise((resolve) => {
@@ -93,14 +121,24 @@ export const extractCoverPalette = (
         }
 
         if (bestScore > 0.35) {
-          resolve(boostSaturationAndLightness(bestRgb.r, bestRgb.g, bestRgb.b));
+          const palette = boostSaturationAndLightness(
+            bestRgb.r,
+            bestRgb.g,
+            bestRgb.b
+          );
+          savePaletteCache(imageUrl, palette);
+          resolve(palette);
           return;
         }
 
         if (count > 0) {
-          resolve(
-            boostSaturationAndLightness(sumR / count, sumG / count, sumB / count)
+          const palette = boostSaturationAndLightness(
+            sumR / count,
+            sumG / count,
+            sumB / count
           );
+          savePaletteCache(imageUrl, palette);
+          resolve(palette);
           return;
         }
 

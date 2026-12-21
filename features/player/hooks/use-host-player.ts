@@ -58,6 +58,7 @@ export const useHostPlayer = ({
   const volumeApiTimerRef = useRef<number | null>(null);
   const playingUnlockTimerRef = useRef<number | null>(null);
   const desiredPlayingRef = useRef<boolean>(false);
+  const forwardHistoryRef = useRef<QueueItem[]>([]);
   const resetAutoEnqueueRef = useRef<() => void>(() => {});
 
   const handleWebStateChange = useCallback(
@@ -172,10 +173,8 @@ export const useHostPlayer = ({
     desiredPlayingRef.current = Boolean(playback?.isPlaying);
   }, [playback, syncFromPlayback]);
 
-  const { broadcastPatch, notifyPlaybackCleared } = useHostPlaybackBroadcast(
-    roomId,
-    rawPlayback
-  );
+  const { broadcastPatch, broadcastTrackStart, notifyPlaybackCleared } =
+    useHostPlaybackBroadcast(roomId, rawPlayback);
 
   const lockPlayingState = useCallback(
     (nextPlaying: boolean) => {
@@ -228,16 +227,23 @@ export const useHostPlayer = ({
   );
 
   const playQueueItemNow = useCallback(
-    async (item: QueueItem) => {
+    async (
+      item: QueueItem,
+      options: { preserveForwardHistory?: boolean } = {}
+    ) => {
       if (!item.trackUri) {
         setCommandError("Esta canción no tiene URI de Spotify.");
         return;
       }
 
+      if (!options.preserveForwardHistory) {
+        forwardHistoryRef.current = [];
+      }
+
       resetAutoEnqueueRef.current();
       lockPlayingState(true);
 
-      // Optimistic UI (0ms): muestra al instante portada, título y 0:00 en Reproductor y Cola
+      // Optimistic UI (0ms): muestra al instante portada, título y 0:00 en Reproductor, Cola, TV e Invitados
       const nextNormalized = {
         provider: item.provider,
         externalTrackId: item.externalTrackId,
@@ -248,6 +254,16 @@ export const useHostPlayer = ({
         bpm: item.bpm,
         uri: item.trackUri,
       };
+
+      broadcastTrackStart({
+        trackId: item.externalTrackId,
+        title: item.title,
+        artist: item.artist,
+        coverUrl: item.coverUrl,
+        progressMs: 0,
+        durationMs: item.durationMs,
+        isPlaying: true,
+      });
 
       queryClient.setQueryData<SpotifyPlayerResponse>(
         ["host-spotify-player", roomId],
@@ -293,7 +309,15 @@ export const useHostPlayer = ({
         void queryClient.invalidateQueries({ queryKey: ["room-queue", roomId] });
       }, 650);
     },
-    [roomId, activeDeviceId, queryClient, runCommand, lockPlayingState, lockedVolume]
+    [
+      roomId,
+      activeDeviceId,
+      queryClient,
+      runCommand,
+      lockPlayingState,
+      broadcastTrackStart,
+      lockedVolume,
+    ]
   );
 
   const { autoEnqueuedTrackId, resetAutoEnqueue, markManualPause, markManualSeek } =
@@ -313,6 +337,13 @@ export const useHostPlayer = ({
   }, [resetAutoEnqueue]);
 
   const playNextWinningTrack = async () => {
+    // Si veníamos de tocar ⏮ (Anterior), ⏭ vuelve primero a la canción de la que retrocedimos
+    const forwardTrack = forwardHistoryRef.current.pop();
+    if (forwardTrack) {
+      await playQueueItemNow(forwardTrack, { preserveForwardHistory: true });
+      return;
+    }
+
     if (nextQueuedTrack) {
       await playQueueItemNow(nextQueuedTrack);
       return;
@@ -454,7 +485,15 @@ export const useHostPlayer = ({
       ) ?? null;
 
     if (previousTrack) {
-      await playQueueItemNow(previousTrack);
+      // Guarda la pista actual en el historial hacia adelante para que ⏭ pueda volver a ella
+      if (
+        nowPlayingDb &&
+        nowPlayingDb.trackUri &&
+        nowPlayingDb.externalTrackId !== previousTrack.externalTrackId
+      ) {
+        forwardHistoryRef.current.push(nowPlayingDb);
+      }
+      await playQueueItemNow(previousTrack, { preserveForwardHistory: true });
       void queryClient.invalidateQueries({
         queryKey: ["host-recent-played", roomId],
       });

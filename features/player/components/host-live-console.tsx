@@ -152,7 +152,12 @@ export const HostLiveConsole = ({
   const isDynamicTheme = room.themePreset === "dynamic";
   const activeCoverUrl =
     player.playback?.currentTrack?.coverUrl ?? fallbackTrack?.coverUrl ?? null;
-  const coverPalette = useCoverPalette(activeCoverUrl, isDynamicTheme);
+  const nextCoverUrl = queuedItems[0]?.coverUrl ?? null;
+  const coverPalette = useCoverPalette(
+    activeCoverUrl,
+    isDynamicTheme,
+    nextCoverUrl
+  );
   const activeAccent = coverPalette?.primary ?? room.accentColor;
   const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
 

@@ -1,14 +1,16 @@
 "use client";
 
 import { Disc3, Music2 } from "lucide-react";
-import type { RoomPlaybackSyncState } from "@/features/player/hooks/use-room-playback-sync";
-import type { QueueItem } from "@/features/queue/types";
+import type {
+  LiveDisplayTrack,
+  RoomPlaybackSyncState,
+} from "@/features/player/hooks/use-room-playback-sync";
 import { Card } from "@/shared/components/ui/card";
 import { CardCoverBackdrop } from "@/shared/components/ui/card-cover-backdrop";
 import { formatDurationMs } from "@/shared/lib/format";
 
 interface NowPlayingCardProps {
-  track: QueueItem | null;
+  track: LiveDisplayTrack | null;
   playbackSync?: RoomPlaybackSyncState;
   showCoverBackdrop?: boolean;
 }
@@ -53,7 +55,7 @@ export const NowPlayingCard = ({
 
   const isPlaying = playbackSync?.isPlaying ?? false;
   const durationMs = playbackSync?.durationMs || track.durationMs;
-  const displayProgressMs = playbackSync?.displayProgressMs ?? 0;
+  const elapsedMs = playbackSync?.elapsedMs ?? 0;
   const remainingMs = playbackSync?.remainingMs ?? durationMs;
   const progressPercent = playbackSync?.progressPercent ?? 0;
 
@@ -128,7 +130,7 @@ export const NowPlayingCard = ({
               />
             </div>
             <div className="flex items-center justify-between font-mono text-[11px] font-semibold tabular-nums text-on-surface-variant">
-              <span>{formatDurationMs(displayProgressMs)}</span>
+              <span>{formatDurationMs(elapsedMs)}</span>
               <span className="text-room-accent">
                 -{formatDurationMs(remainingMs)}
               </span>

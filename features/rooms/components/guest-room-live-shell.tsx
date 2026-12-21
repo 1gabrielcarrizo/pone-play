@@ -153,7 +153,12 @@ export const GuestRoomLiveShell = ({
   const showReconnectBanner = !isOnline || roomReconnecting || queueReconnecting;
 
   const isDynamicTheme = room.themePreset === "dynamic";
-  const coverPalette = useCoverPalette(nowPlaying?.coverUrl, isDynamicTheme);
+  const activeGuestTrack = playbackSync.activeTrack;
+  const coverPalette = useCoverPalette(
+    activeGuestTrack?.coverUrl,
+    isDynamicTheme,
+    queuedItems[0]?.coverUrl
+  );
   const activeAccent = coverPalette?.primary ?? room.accentColor;
   const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
 
@@ -278,9 +283,9 @@ export const GuestRoomLiveShell = ({
           </div>
         ) : null}
 
-        {/* 2. Canción Sonando Ahora con barra y tiempo restante */}
+        {/* 2. Canción Sonando Ahora con barra y tiempo restante sincronizados */}
         <NowPlayingCard
-          track={nowPlaying}
+          track={activeGuestTrack}
           playbackSync={playbackSync}
           showCoverBackdrop={isDynamicTheme}
         />

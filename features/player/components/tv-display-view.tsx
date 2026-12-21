@@ -52,23 +52,26 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
   }, [initialRoom.id]);
 
   const nowPlaying = queue?.nowPlaying ?? null;
-  const coverUrl = nowPlaying?.coverUrl ?? null;
+  const upcoming = (queue?.queued ?? []).slice(0, 4);
 
   const {
+    activeTrack,
     isPlaying: tvIsPlaying,
     durationMs: tvDurationMs,
-    displayProgressMs,
+    elapsedMs,
     remainingMs,
     progressPercent,
   } = useRoomPlaybackSync(room.id, nowPlaying);
 
-  // Extrae el color vibrante dominante de la portada de la canción actual (sin destello entre temas)
-  const coverPalette = useCoverPalette(coverUrl, true);
+  const coverUrl = activeTrack?.coverUrl ?? null;
+  const nextCoverUrl = upcoming[0]?.coverUrl ?? null;
+
+  // Extrae el color vibrante de la portada actual y pre-calienta solo el #1 siguiente (cambio en 0ms)
+  const coverPalette = useCoverPalette(coverUrl, true, nextCoverUrl);
 
   const activeAccent = coverPalette?.primary ?? room.accentColor;
   const activeSecondary = coverPalette?.secondary ?? room.accentSecondary;
 
-  const upcoming = (queue?.queued ?? []).slice(0, 4);
   const origin =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const shareUrl = `${origin}/r/${room.slug}`;
@@ -140,7 +143,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={coverUrl}
-                  alt={`Portada de ${nowPlaying?.title ?? ""}`}
+                  alt={`Portada de ${activeTrack?.title ?? ""}`}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -151,32 +154,24 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
             <div className="flex flex-col gap-2 min-w-0 flex-1 text-center sm:text-left">
               <div className="flex items-center justify-center sm:justify-start gap-3">
                 <span className="text-sm font-semibold uppercase tracking-widest text-room-accent">
-                  {nowPlaying
+                  {activeTrack
                     ? tvIsPlaying
                       ? "Sonando ahora"
                       : "En pausa"
                     : "Esperando música"}
                 </span>
-                {nowPlaying && tvIsPlaying ? (
-                  <div className="flex items-end gap-1 h-5">
-                    <span className="w-1 h-full rounded-full bg-room-accent eq-bar-1" />
-                    <span className="w-1 h-full rounded-full bg-room-accent eq-bar-2" />
-                    <span className="w-1 h-full rounded-full bg-room-accent eq-bar-3" />
-                    <span className="w-1 h-full rounded-full bg-room-accent eq-bar-4" />
-                  </div>
-                ) : null}
               </div>
 
               <h2 className="font-headline text-3xl sm:text-4xl xl:text-5xl font-bold text-on-surface leading-tight line-clamp-2 drop-shadow">
-                {nowPlaying ? nowPlaying.title : "Escanea el QR y elige la música"}
+                {activeTrack ? activeTrack.title : "Escanea el QR y elige la música"}
               </h2>
               <p className="text-xl xl:text-2xl text-on-surface/85 truncate">
-                {nowPlaying
-                  ? nowPlaying.artist
+                {activeTrack
+                  ? activeTrack.artist
                   : "Las canciones más votadas suenan a continuación"}
               </p>
 
-              {nowPlaying && tvDurationMs > 0 ? (
+              {activeTrack && tvDurationMs > 0 ? (
                 <div className="mt-3 flex flex-col gap-1.5 w-full">
                   <div
                     role="progressbar"
@@ -192,7 +187,7 @@ export const TvDisplayView = ({ initialRoom }: TvDisplayViewProps) => {
                     />
                   </div>
                   <div className="flex items-center justify-between font-mono text-sm xl:text-base font-semibold tabular-nums text-on-surface/85">
-                    <span>{formatDurationMs(displayProgressMs)}</span>
+                    <span>{formatDurationMs(elapsedMs)}</span>
                     <span className="text-room-accent">
                       -{formatDurationMs(remainingMs)}
                     </span>
