@@ -110,8 +110,10 @@ export const useToggleVoteMutation = (
   guestId: string | null
 ) => {
   const queryClient = useQueryClient();
+  const voteMutationKey = ["toggle-vote", roomId] as const;
 
   return useMutation({
+    mutationKey: voteMutationKey,
     mutationFn: (queueItemId: string) => {
       if (!guestId) {
         throw new Error("Identidad de invitado no disponible.");
@@ -123,9 +125,10 @@ export const useToggleVoteMutation = (
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<RoomQueueSnapshot>(key);
 
-      if (previous) {
+      queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+        if (!prev) return prev;
         const updatedQueued = sortQueuedItems(
-          previous.queued.map((item) => {
+          prev.queued.map((item) => {
             if (item.id !== queueItemId) {
               return item;
             }
@@ -142,11 +145,11 @@ export const useToggleVoteMutation = (
           })
         );
 
-        queryClient.setQueryData<RoomQueueSnapshot>(key, {
-          ...previous,
+        return {
+          ...prev,
           queued: updatedQueued,
-        });
-      }
+        };
+      });
 
       return { previous };
     },
@@ -159,9 +162,12 @@ export const useToggleVoteMutation = (
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["room-queue", roomId],
-      });
+      // Solo refresca cuando termina el último voto en vuelo para evitar parpadeos en clics rápidos
+      if (queryClient.isMutating({ mutationKey: voteMutationKey }) <= 1) {
+        void queryClient.invalidateQueries({
+          queryKey: ["room-queue", roomId],
+        });
+      }
     },
   });
 };
@@ -234,15 +240,16 @@ export const useCancelRequestMutation = (
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<RoomQueueSnapshot>(key);
 
-      if (previous) {
-        queryClient.setQueryData<RoomQueueSnapshot>(key, {
-          ...previous,
-          queued: previous.queued.filter((item) => item.id !== queueItemId),
-          pendingApproval: previous.pendingApproval.filter(
+      queryClient.setQueryData<RoomQueueSnapshot>(key, (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          queued: prev.queued.filter((item) => item.id !== queueItemId),
+          pendingApproval: prev.pendingApproval.filter(
             (item) => item.id !== queueItemId
           ),
-        });
-      }
+        };
+      });
 
       return { previous };
     },

@@ -114,19 +114,39 @@ export const HostLiveConsole = ({
   };
 
   const handleQuickPreset = async (preset: RoomThemePreset) => {
-    const updated = await updateRoomClient(room.id, {
+    const previousRoom = room;
+    setRoom((prev) => ({
+      ...prev,
       themePreset: preset.id,
       accentColor: preset.accent,
       accentSecondary: preset.secondary,
-    });
-    setRoom(updated);
+    }));
+    try {
+      const updated = await updateRoomClient(room.id, {
+        themePreset: preset.id,
+        accentColor: preset.accent,
+        accentSecondary: preset.secondary,
+      });
+      setRoom(updated);
+    } catch {
+      setRoom(previousRoom);
+    }
   };
 
   const handleSelectDynamicTheme = async () => {
-    const updated = await updateRoomClient(room.id, {
+    const previousRoom = room;
+    setRoom((prev) => ({
+      ...prev,
       themePreset: "dynamic",
-    });
-    setRoom(updated);
+    }));
+    try {
+      const updated = await updateRoomClient(room.id, {
+        themePreset: "dynamic",
+      });
+      setRoom(updated);
+    } catch {
+      setRoom(previousRoom);
+    }
   };
 
   const isDynamicTheme = room.themePreset === "dynamic";

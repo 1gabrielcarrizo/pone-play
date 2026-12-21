@@ -93,29 +93,72 @@ export const useHostQueueActions = ({
     }
     await queryClient.cancelQueries({ queryKey: ["room-queue", roomId] });
 
-    const inserted = await hostAddTrackToQueue(roomId, track, "queued");
-    // Suma voto inicial del anfitrión para subir sobre playlists de 0 votos
-    const voteResult = await toggleTrackVoteClient({
-      queueItemId: inserted.id,
-      guestId: hostId,
-    }).catch(() => ({ voted: false, voteCount: inserted.voteCount }));
-
-    const prioritizedItem: QueueItem = {
-      ...inserted,
-      hasVoted: voteResult.voted,
-      voteCount: voteResult.voteCount,
+    // Inserción optimista (0ms) arriba de la cola con voto inicial del anfitrión
+    const tempId = `temp-${track.externalTrackId}-${Date.now()}`;
+    const optimisticItem: QueueItem = {
+      id: tempId,
+      roomId,
+      sessionId: null,
+      provider: track.provider,
+      externalTrackId: track.externalTrackId,
+      trackUri: track.uri ?? null,
+      title: track.title.slice(0, 140),
+      artist: track.artist.slice(0, 140),
+      coverUrl: track.coverUrl ?? null,
+      durationMs: Math.max(0, track.durationMs ?? 0),
+      bpm: track.bpm ?? null,
+      requestedByGuestId: null,
+      requestedByName: null,
+      status: "queued",
+      voteCount: 1,
+      shuffleOrder: Math.random(),
+      createdAt: new Date().toISOString(),
+      playedAt: null,
+      hasVoted: true,
     };
 
     queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
       const base = prev ?? EMPTY_SNAPSHOT;
-      if (base.queued.some((i) => i.id === prioritizedItem.id)) {
+      if (base.queued.some((i) => i.externalTrackId === track.externalTrackId)) {
         return base;
       }
       return {
         ...base,
-        queued: sortQueuedItems([...base.queued, prioritizedItem]),
+        queued: sortQueuedItems([...base.queued, optimisticItem]),
       };
     });
+
+    try {
+      const inserted = await hostAddTrackToQueue(roomId, track, "queued");
+      const voteResult = await toggleTrackVoteClient({
+        queueItemId: inserted.id,
+        guestId: hostId,
+      }).catch(() => ({ voted: false, voteCount: inserted.voteCount }));
+
+      const confirmedItem: QueueItem = {
+        ...inserted,
+        hasVoted: voteResult.voted,
+        voteCount: voteResult.voteCount,
+      };
+
+      queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
+        const base = prev ?? EMPTY_SNAPSHOT;
+        const withoutTemp = base.queued.filter(
+          (i) => i.id !== tempId && i.id !== confirmedItem.id
+        );
+        return {
+          ...base,
+          queued: sortQueuedItems([...withoutTemp, confirmedItem]),
+        };
+      });
+    } catch (err) {
+      queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) =>
+        prev
+          ? { ...prev, queued: prev.queued.filter((i) => i.id !== tempId) }
+          : prev
+      );
+      throw err;
+    }
   };
 
   const playSingleTrackNow = async (track: NormalizedTrack): Promise<void> => {
@@ -125,7 +168,20 @@ export const useHostQueueActions = ({
   };
 
   const shuffleQueue = () => {
-    void hostShuffleQueue(roomId).then(refreshQueue);
+    void queryClient.cancelQueries({ queryKey: ["room-queue", roomId] });
+    // Mezcla optimista (0ms) en memoria mientras se guarda el nuevo orden aleatorio en DB
+    queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
+      if (!prev) return prev;
+      const reshuffled = prev.queued.map((item) => ({
+        ...item,
+        shuffleOrder: Math.random(),
+      }));
+      return {
+        ...prev,
+        queued: sortQueuedItems(reshuffled),
+      };
+    });
+    void hostShuffleQueue(roomId).finally(refreshQueue);
   };
 
   const clearQueue = () => {
@@ -154,6 +210,7 @@ export const useHostQueueActions = ({
   };
 
   const approveItem = (itemId: string) => {
+    void queryClient.cancelQueries({ queryKey: ["room-queue", roomId] });
     queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
       if (!prev) return prev;
       const target = prev.pendingApproval.find((i) => i.id === itemId);
@@ -161,13 +218,14 @@ export const useHostQueueActions = ({
       return {
         ...prev,
         pendingApproval: prev.pendingApproval.filter((i) => i.id !== itemId),
-        queued: [...prev.queued, { ...target, status: "queued" }],
+        queued: sortQueuedItems([...prev.queued, { ...target, status: "queued" }]),
       };
     });
     void hostApproveQueueItem(itemId).finally(refreshQueue);
   };
 
   const removeItem = (itemId: string) => {
+    void queryClient.cancelQueries({ queryKey: ["room-queue", roomId] });
     queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
       if (!prev) return prev;
       return {
@@ -180,7 +238,25 @@ export const useHostQueueActions = ({
   };
 
   const requeueItem = (itemId: string) => {
-    void hostRequeueTrack(itemId).then(refreshQueue);
+    void queryClient.cancelQueries({ queryKey: ["room-queue", roomId] });
+    const recent =
+      queryClient.getQueryData<QueueItem[]>(["host-recent-played", roomId]) ??
+      [];
+    const target = recent.find((item) => item.id === itemId);
+    if (target) {
+      queryClient.setQueryData<RoomQueueSnapshot>(queueKey, (prev) => {
+        const base = prev ?? EMPTY_SNAPSHOT;
+        if (base.queued.some((i) => i.id === target.id)) return base;
+        return {
+          ...base,
+          queued: sortQueuedItems([
+            ...base.queued,
+            { ...target, status: "queued", shuffleOrder: Math.random() },
+          ]),
+        };
+      });
+    }
+    void hostRequeueTrack(itemId).finally(refreshQueue);
   };
 
   return {

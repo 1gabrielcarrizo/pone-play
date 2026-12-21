@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useState } from "react";
 import {
   Disc3,
   Globe,
@@ -63,17 +62,13 @@ export const HostPlayerCard = ({
     100,
     Math.max(0, Math.round(Number(savedVolumeStr) || 75))
   );
-  const [optimisticVolume, setOptimisticVolume] = useState<number | null>(null);
-  const volumeTimerRef = useRef<number | null>(null);
-  const volumeResetRef = useRef<number | null>(null);
 
   const track = playback?.currentTrack ?? fallbackTrack ?? null;
   const trackId = track?.externalTrackId ?? null;
   const durationMs = playback?.durationMs || fallbackTrack?.durationMs || 0;
   const serverProgressMs = playback?.progressMs ?? 0;
   const effectivePlaying = Boolean(playback?.isPlaying);
-  const effectiveVolume =
-    optimisticVolume ?? playback?.volumePercent ?? savedVolume;
+  const effectiveVolume = playback?.volumePercent ?? savedVolume;
 
   const { displayProgressMs, handleInstantSeek } = useSmoothPlaybackProgress({
     trackId,
@@ -83,24 +78,6 @@ export const HostPlayerCard = ({
     isPlayingFromServer: effectivePlaying,
     onCommitSeek: onSeek,
   });
-
-  const handleInstantVolume = (nextValue: number) => {
-    setOptimisticVolume(nextValue);
-
-    if (volumeTimerRef.current) {
-      window.clearTimeout(volumeTimerRef.current);
-    }
-    volumeTimerRef.current = window.setTimeout(() => {
-      onVolumeChange(nextValue);
-    }, 150);
-
-    if (volumeResetRef.current) {
-      window.clearTimeout(volumeResetRef.current);
-    }
-    volumeResetRef.current = window.setTimeout(() => {
-      setOptimisticVolume(null);
-    }, 4200);
-  };
 
   return (
     <Card className="relative overflow-hidden flex flex-col gap-gutter-md">
@@ -243,7 +220,7 @@ export const HostPlayerCard = ({
             min={0}
             max={100}
             value={effectiveVolume}
-            onChange={(e) => handleInstantVolume(Number(e.target.value))}
+            onChange={(e) => onVolumeChange(Number(e.target.value))}
             className="w-full room-slider cursor-pointer"
           />
           <span className="font-mono text-xs text-on-surface-variant tabular-nums w-9 text-right">
