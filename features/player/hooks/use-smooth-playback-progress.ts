@@ -26,6 +26,7 @@ export const useSmoothPlaybackProgress = ({
   const [displayProgressMs, setDisplayProgressMs] = useState<number>(0);
   const seekTimerRef = useRef<number | null>(null);
   const seekLockUntilRef = useRef<number>(0);
+  const pauseLockUntilRef = useRef<number>(0);
   const anchorRef = useRef({
     trackId: null as string | null,
     baseMs: 0,
@@ -75,14 +76,66 @@ export const useSmoothPlaybackProgress = ({
       return;
     }
 
-    if (!effectivePlaying) {
-      const frozenMs =
-        prev.isPlaying && isPlayingFromServer ? predictedMs : serverProgressMs;
+    // Si se reinició explícitamente la pista a 0:00 (botón ⏮), saltar al instante a 0
+    if (serverProgressMs === 0 && prev.baseMs > 2000 && !trackChanged) {
+      pauseLockUntilRef.current = 0;
       anchorRef.current = {
         trackId,
-        baseMs: Math.max(0, Math.min(durationMs, frozenMs)),
+        baseMs: 0,
+        anchoredAt: now,
+        isPlaying: effectivePlaying,
+        durationMs,
+      };
+      return;
+    }
+
+    if (!effectivePlaying) {
+      // Al pausar, congelamos exactamente donde estaba el reloj y protegemos 2.5s contra polls viejos
+      if (prev.isPlaying) {
+        pauseLockUntilRef.current = now + 2500;
+        anchorRef.current = {
+          trackId,
+          baseMs: Math.max(0, Math.min(durationMs, predictedMs)),
+          anchoredAt: now,
+          isPlaying: false,
+          durationMs,
+        };
+        return;
+      }
+
+      const nextFrozenMs =
+        now < pauseLockUntilRef.current || isPlayingFromServer
+          ? prev.baseMs
+          : serverProgressMs;
+      anchorRef.current = {
+        trackId,
+        baseMs: Math.max(0, Math.min(durationMs, nextFrozenMs)),
         anchoredAt: now,
         isPlaying: false,
+        durationMs,
+      };
+      return;
+    }
+
+    // Al reanudar desde pausa, arrancamos exactamente desde el punto congelado sin saltar
+    if (!prev.isPlaying) {
+      pauseLockUntilRef.current = now + 2000;
+      const resumeMs =
+        now < pauseLockUntilRef.current ? prev.baseMs : serverProgressMs;
+      anchorRef.current = {
+        trackId,
+        baseMs: Math.max(0, Math.min(durationMs, resumeMs)),
+        anchoredAt: now,
+        isPlaying: true,
+        durationMs,
+      };
+      return;
+    }
+
+    if (now < pauseLockUntilRef.current) {
+      anchorRef.current = {
+        ...prev,
+        isPlaying: true,
         durationMs,
       };
       return;

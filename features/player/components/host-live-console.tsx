@@ -80,12 +80,18 @@ export const HostLiveConsole = ({
     return ids;
   }, [nowPlayingDb, queuedItems, pendingApprovalItems]);
 
+  const recentPlayedItems = useMemo(
+    () => recentQuery.data ?? [],
+    [recentQuery.data]
+  );
+
   const player = useHostPlayer({
     roomId: room.id,
     roomName: room.name,
     nowPlayingDb,
     fallbackTrack,
     queuedItems,
+    recentPlayedItems,
   });
 
   const queueActions = useHostQueueActions({

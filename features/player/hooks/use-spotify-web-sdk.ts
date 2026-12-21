@@ -10,6 +10,15 @@ export const HOST_VOLUME_STORAGE_KEY = "poneplay_host_volume_v1";
 
 export type WebSdkStatus = "loading" | "ready" | "error";
 
+export interface WebSdkPlaybackUpdate {
+  trackId: string | null;
+  isPlaying: boolean;
+  progressMs: number;
+  durationMs: number;
+  trackChanged: boolean;
+  justFinished: boolean;
+}
+
 const fetchEphemeralPlaybackToken = async (): Promise<string | null> => {
   try {
     const res = await fetch("/api/spotify/token", { cache: "no-store" });
@@ -25,19 +34,19 @@ const fetchEphemeralPlaybackToken = async (): Promise<string | null> => {
 
 export const useSpotifyWebSdk = (
   roomName: string,
-  onWebStateTransition?: () => void
+  onWebStateChange?: (update: WebSdkPlaybackUpdate) => void
 ) => {
   const [webDeviceId, setWebDeviceId] = useState<string | null>(null);
   const [sdkStatus, setSdkStatus] = useState<WebSdkStatus>("loading");
   const [sdkError, setSdkError] = useState<string | null>(null);
   const playerRef = useRef<SpotifyWebPlayerInstance | null>(null);
-  const onTransitionRef = useRef(onWebStateTransition);
+  const onStateChangeRef = useRef(onWebStateChange);
   const lastTrackIdRef = useRef<string | null>(null);
   const wasPlayingRef = useRef<boolean>(false);
 
   useEffect(() => {
-    onTransitionRef.current = onWebStateTransition;
-  }, [onWebStateTransition]);
+    onStateChangeRef.current = onWebStateChange;
+  }, [onWebStateChange]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -94,21 +103,29 @@ export const useSpotifyWebSdk = (
         );
       });
 
-      // Detecta fin de pista o cambio de canción al instante incluso en pestañas en segundo plano
+      // Sincroniza cambios reales (Play/Pausa, fin de pista, cambio de tema) al instante desde el Web SDK
       player.addListener("player_state_changed", (state) => {
         if (isCancelled || !state) return;
         const currentId = state.track_window?.current_track?.id ?? null;
         const isPlayingNow = !state.paused;
         const trackChanged =
           Boolean(currentId) && currentId !== lastTrackIdRef.current;
+        const playStateChanged = isPlayingNow !== wasPlayingRef.current;
         const justFinished =
           wasPlayingRef.current && state.paused && state.position === 0;
 
         lastTrackIdRef.current = currentId;
         wasPlayingRef.current = isPlayingNow;
 
-        if (trackChanged || justFinished) {
-          onTransitionRef.current?.();
+        if (trackChanged || playStateChanged || justFinished) {
+          onStateChangeRef.current?.({
+            trackId: currentId,
+            isPlaying: isPlayingNow,
+            progressMs: state.position,
+            durationMs: state.duration,
+            trackChanged,
+            justFinished,
+          });
         }
       });
 

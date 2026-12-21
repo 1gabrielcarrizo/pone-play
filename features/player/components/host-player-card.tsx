@@ -35,7 +35,7 @@ interface HostPlayerCardProps {
   isUsingWebPlayer: boolean;
   playerError: string | null;
   onTogglePlayPause: () => void;
-  onPrevious: () => void;
+  onPrevious: (currentProgressMs?: number) => void;
   onNext: () => void;
   onSeek: (positionMs: number) => void;
   onVolumeChange: (volumePercent: number) => void;
@@ -64,7 +64,6 @@ export const HostPlayerCard = ({
     Math.max(0, Math.round(Number(savedVolumeStr) || 75))
   );
   const [optimisticVolume, setOptimisticVolume] = useState<number | null>(null);
-  const [optimisticPlaying, setOptimisticPlaying] = useState<boolean | null>(null);
   const volumeTimerRef = useRef<number | null>(null);
   const volumeResetRef = useRef<number | null>(null);
 
@@ -72,17 +71,16 @@ export const HostPlayerCard = ({
   const trackId = track?.externalTrackId ?? null;
   const durationMs = playback?.durationMs || fallbackTrack?.durationMs || 0;
   const serverProgressMs = playback?.progressMs ?? 0;
-  const isPlayingFromServer = Boolean(playback?.isPlaying);
+  const effectivePlaying = Boolean(playback?.isPlaying);
   const effectiveVolume =
     optimisticVolume ?? playback?.volumePercent ?? savedVolume;
-  const effectivePlaying = optimisticPlaying ?? isPlayingFromServer;
 
   const { displayProgressMs, handleInstantSeek } = useSmoothPlaybackProgress({
     trackId,
     serverProgressMs,
     durationMs,
     effectivePlaying,
-    isPlayingFromServer,
+    isPlayingFromServer: effectivePlaying,
     onCommitSeek: onSeek,
   });
 
@@ -102,12 +100,6 @@ export const HostPlayerCard = ({
     volumeResetRef.current = window.setTimeout(() => {
       setOptimisticVolume(null);
     }, 4200);
-  };
-
-  const handleInstantPlayPause = () => {
-    setOptimisticPlaying(!effectivePlaying);
-    onTogglePlayPause();
-    window.setTimeout(() => setOptimisticPlaying(null), 1500);
   };
 
   return (
@@ -216,15 +208,15 @@ export const HostPlayerCard = ({
         <div className="flex items-center justify-center gap-gutter-sm">
           <Button
             variant="icon"
-            onClick={onPrevious}
-            aria-label="Canción anterior"
+            onClick={() => onPrevious(displayProgressMs)}
+            aria-label="Reiniciar canción o volver a la anterior"
           >
             <SkipBack className="w-5 h-5" aria-hidden="true" />
           </Button>
           <Button
             variant="primary"
             size="lg"
-            onClick={handleInstantPlayPause}
+            onClick={onTogglePlayPause}
             aria-label={effectivePlaying ? "Pausar" : "Reproducir"}
             className="min-w-14 h-12 rounded-full px-5 active:scale-95"
           >
